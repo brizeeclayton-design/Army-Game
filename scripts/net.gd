@@ -9,7 +9,7 @@ signal got(m: Dictionary)             ## a message from the other player
 signal status(text: String)           ## something to tell the player; empty when all is well again
 signal ended(text: String)            ## the game online is over
 
-const DEFAULT_SERVER := ""            ## the PC version's server, such as https://trench-line.onrender.com
+const DEFAULT_SERVER := "https://trench-line.onrender.com" ## where the PC version looks for rooms
 const PATIENCE := 100.0               ## seconds; a sleeping free server takes about a minute to wake
 const WHY := {
 	"no_room": "There's no room with that code. Check it with your friend.",

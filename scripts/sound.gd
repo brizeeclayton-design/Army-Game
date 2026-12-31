@@ -43,7 +43,7 @@ func _buses() -> void:
 func set_level(bus: String, v: float, keep := true) -> void:
 	levels[bus] = v
 	var i := AudioServer.get_bus_index(bus)
-	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v * v, .00001)) - (6.0 if bus == "Battle" and OS.has_feature("web") else 0.0)) # squared, so the slider sounds even; browsers skip the limiter, so battles start quieter there
+	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v * v, .00001))) # squared, so the slider sounds even
 	AudioServer.set_bus_mute(i, v <= 0.0)
 	if keep:
 		var f := ConfigFile.new()
