@@ -4,7 +4,7 @@ extends Node
 ## Both copies fight the same battle from the same seed and plans, so only plans, commands and
 ## clock ticks travel. That needs both copies to do the same arithmetic, hence the check in _hello.
 
-const VERSION := 3                    ## raise this whenever the rules, map or messages change
+const VERSION := 4                    ## raise this whenever the rules, map or messages change
 const SAVE := "user://settings.cfg"
 var g: Game
 var net: Net
@@ -120,7 +120,7 @@ func _room(code: String) -> void:
 	c.add_child(Look.label("Your room code", 24, Look.INK, Look.bold))
 	c.add_child(Look.label(code, 104, Look.GOLD, Look.stencil))
 	c.add_child(Look.label("Send it to your friend. The match starts as soon as they join.", 20, Look.INK, null, true))
-	c.add_child(Look.label("%s, powers from above %s. To change that, cancel and pick again on the title screen." % ["One round" if g.rounds == 1 else "Best of %d" % g.rounds, "on" if g.powers_on else "off"], 17, Look.DIM, null, true))
+	c.add_child(Look.label("%s. To change that, cancel and pick again on the title screen." % ("One round" if g.rounds == 1 else "Best of %d" % g.rounds), 17, Look.DIM, null, true))
 	c.add_child(g._gap(4))
 	var copy := func() -> void:
 		DisplayServer.clipboard_set("%s/?room=%s" % [server(), code] if web() else code)
@@ -136,7 +136,7 @@ func _paired() -> void:
 	step = ""
 	drifted = false
 	_wait_panel("Your friend is here", "Setting up the table.")
-	net.send({k = "hello", v = VERSION, kind = _kind(), rounds = g.rounds, powers = g.powers_on})
+	net.send({k = "hello", v = VERSION, kind = _kind(), rounds = g.rounds})
 static func _kind() -> String: return "web" if web() else OS.get_name()
 func _hello(m: Dictionary) -> void:
 	if m.get("v") != VERSION:
@@ -148,7 +148,6 @@ func _hello(m: Dictionary) -> void:
 		g.vs_ai = false
 		if me == 1:
 			g.rounds = clampi(int(m.get("rounds", 3)), 1, 5)
-			g.powers_on = bool(m.get("powers", true))
 		else:
 			g._start(false)
 func _quit_with(text: String) -> void:
@@ -233,7 +232,7 @@ func take(d: Variant) -> bool:
 
 # ---------------------------------------------------------------- the battle
 
-func ask(c: Array) -> void: # ["power", key, x, y] or ["speed", v]
+func ask(c: Array) -> void: # ["speed", v]
 	if me == 0:
 		_command(c, 0)
 	else:
@@ -243,8 +242,6 @@ func _command(c: Variant, who: int) -> void: # host: checks an order, applies it
 		return
 	if c[0] == "speed" and c.size() == 2 and c[1] is float and Game.SPEEDS.has(c[1]):
 		_apply(["speed", c[1]])
-	elif c[0] == "power" and c.size() == 4 and g.powers_on and c[1] is String and Defs.POWERS.has(c[1]) and c[2] is float and c[3] is float and is_finite(c[2]) and is_finite(c[3]):
-		_apply(["power", who, c[1], c[2], c[3]])
 func _apply(c: Array) -> void:
 	_do(c)
 	feed.append(c)
@@ -253,8 +250,6 @@ func _do(c: Array) -> void:
 	match c[0]:
 		"speed":
 			g._show_speed(c[1])
-		"power":
-			g.sim.power(c[1], c[2], Vector2(c[3], c[4]))
 		"sum":
 			if c[1] != _sum() and not drifted:
 				drifted = true

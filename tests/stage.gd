@@ -4,7 +4,6 @@ var rig: CameraRig
 var sim: BattleSim
 var map: BattleMap
 var armies: Array[Army]
-var mem := [{}, {}]
 var rng := RandomNumberGenerator.new()
 func setup(s: int) -> void:
 	add_child(Room.new())
@@ -37,8 +36,6 @@ func setup(s: int) -> void:
 		view.step(.05)
 func advance(dt: float) -> void:
 	sim.tick(dt)
-	for i in 2:
-		Computer.think(sim, i, mem[i], rng)
 	view.consume(sim.events)
 	sim.events.clear()
 	view.step(dt)

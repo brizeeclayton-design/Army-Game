@@ -165,6 +165,13 @@ static func _sniper(k: Kit) -> void:
 		var a := r.randf() * TAU
 		var p := Vector3(cos(a) * .24, .7 + r.randf() * .5, sin(a) * .24 - .06)
 		k.rod(p, p + Vector3(cos(a) * .12, .1, sin(a) * .12), .022, .006, 4)
+static func _guard(k: Kit) -> void: # watching, lantern held up, shotgun at the hip
+	k.plinth(.55)
+	_man(k, "stand", Vector3(.2, .98, .24), Vector3(-.4, 1.5, .34), "cap", false)
+	_gun(k, Vector3(.2, 1.0, .1), Vector3(.12, 1.08, .74), .042, false)
+	k.lathe([Vector2(.36, -.62), Vector2(.25, 0)], Vector3(0, 1.32, .02), 9)
+	k.rod(Vector3(-.4, 1.5, .34), Vector3(-.4, 1.4, .36), .02)
+	k.lathe([Vector2(.09, 0), Vector2(.1, .03), Vector2(.07, .05), Vector2(.07, .17), Vector2(.1, .19), Vector2(.03, .26)], Vector3(-.4, 1.14, .36), 8, Vector3.ZERO, [0, 4])
 static func _engineer(k: Kit) -> void:
 	k.plinth(.55)
 	_man(k, "stand", Vector3(.2, 1.0, .36), Vector3(-.2, 1.0, .36))
@@ -188,16 +195,6 @@ static func _antitank(k: Kit) -> void:
 	_gun(k, Vector3(.1, 1.04, .1), Vector3(0, .98, 1.5), .05, false)
 	for s: float in [-1.0, 1.0]:
 		k.rod(Vector3(.02, 1.0, .9), Vector3(s * .18, .18, .98 if s > 0 else .9), .024)
-static func _medic(k: Kit) -> void:
-	k.plinth(.55)
-	_man(k, "run", Vector3(.3, .96, .42), Vector3(-.3, 1.1, .46))
-	k.box(Vector3(.34, .24, .15), Vector3(.3, .8, .46), Vector3(0, 10, 0), .03)
-	k.color(Color("ece6da"))
-	k.box(Vector3(.2, .2, .02), Vector3(.31, .8, .545), Vector3(0, 10, 0), .004)
-	k.rod(Vector3(-.28, 1.2, .24), Vector3(-.31, 1.13, .3), .1, .1, 8)
-	k.color(Color("c4211c"))
-	k.box(Vector3(.05, .16, .02), Vector3(.312, .8, .558), Vector3(0, 10, 0), .003)
-	k.box(Vector3(.16, .05, .02), Vector3(.312, .8, .559), Vector3(0, 10, 0), .003)
 static func _officer(k: Kit) -> void:
 	k.plinth(.55)
 	_man(k, "stand", Vector3(.2, 1.42, .62), Vector3(-.3, .88, .12), "cap", false)

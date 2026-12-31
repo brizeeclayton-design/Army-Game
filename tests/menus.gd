@@ -40,15 +40,29 @@ func _go() -> void:
 	await press("Undo")
 	ok(a.units.size() == n, "undoing an order keeps the army on the table")
 	ok(a.units.any(func(u): return u.order == 1), "undo gives the old orders back")
-	await press("Scouts")
-	await press("Sneak")
+	# one click on a scout, one on the table: that is where it sneaks. Another click changes it.
+	var spy: Dictionary = a.units.filter(func(u): return u.type == "scout")[0]
+	await press("Place")
+	await click(spy.p); await wait(3)
+	ok(g.tab == "orders" and g.plan.aiming_sneak() and g.hud.goal.visible, "clicking a scout asks for its destination")
+	var first: Vector2 = spy.points[0]
 	await click(Vector2(12, 4))
-	var spy: Dictionary = g.plan.selection[0]
-	ok(spy.points.size() == 1, "one point set")
-	await press("Undo")
-	ok(g.plan.tool_ == "" and a.units.size() == n, "undo in the middle of drawing a path")
-	ok(a.units.filter(func(u): return u.type == "scout")[0].points.is_empty(), "point taken back")
-	await press("Undo")
+	ok(spy.points.size() == 1 and spy.points[0].distance_to(Vector2(12, 4)) < 3.0, "destination picked")
+	await click(Vector2(18, -9))
+	ok(spy.points.size() == 1 and spy.points[0].distance_to(Vector2(18, -9)) < 3.0, "destination changed")
+	await press("Sneak")
+	ok(spy.points[0].distance_to(Vector2(18, -9)) < 3.0 and g.plan.aiming_sneak(), "pressing Sneak again loses nothing")
+	await click(Vector2(14, -3))
+	ok(spy.points[0].distance_to(Vector2(14, -3)) < 3.0, "and the table still works")
+	for i in 3: await press("Undo")
+	spy = a.units.filter(func(u): return u.type == "scout")[0]
+	ok(a.units.size() == n and spy.points[0] == first, "undo gives the old destination back")
+	var rifle: Dictionary = a.units.filter(func(u): return u.type == "rifle").reduce(func(b, u): return u if _room(a, u) > _room(a, b) else b)
+	await wait(60); await click(spy.p); await wait(3); await click(rifle.p); await wait(3)
+	ok(g.plan.selection.size() == 1 and g.plan.selection[0].type == "rifle" and not g.hud.goal.visible, "clicking another soldier picks them instead")
+	await click(rifle.p, 2)
+	ok(g.plan.selection.is_empty(), "right click lets go")
+	await press("Place")
 	await press("Ready")
 	if g.state == "setup": await press("Ready")
 	if g.state == "report": await press("To battle")
@@ -75,3 +89,5 @@ func _go() -> void:
 	ok(g.state == "brief" and g.round_n == 1, "fresh match")
 	print("%d checks, %d failed" % [checks, bad])
 	quit()
+func _room(a: Army, u: Dictionary) -> float: # distance to the nearest comrade
+	return a.units.reduce(func(m: float, o: Dictionary) -> float: return m if is_same(o, u) else minf(m, o.p.distance_to(u.p)), 99.0)

@@ -17,7 +17,7 @@ class Unit:
 	var order := 0
 	var wave := 1
 	var points: Array = []
-	var state := "hold"     # hold, advance, to_tunnel, patrol, sneak, lurk, hunt, rout, dead
+	var state := "hold"     # hold, advance, to_tunnel, sneak, lurk, rout, dead
 	var home_state := "hold"
 	var go := false
 	var cd := 0.0
@@ -37,7 +37,6 @@ class Unit:
 	var kills := 0
 	var name := ""
 	var burst := 0
-	var blessed := 0.0
 	var under := false
 	var tunnel := {}
 	var prog := 0.0
@@ -47,11 +46,9 @@ class Unit:
 	var leg := 0
 	var repath := 0.0
 	var rout_t := 0.0
-	var patient: Unit = null
 	var hidden := false     # sneaking and not yet spotted
-	var seen_until := 0.0   # spotted by an enemy patrol or sentry
+	var seen_until := 0.0   # spotted by an enemy guard or sentry
 	var marked_until := 0.0 # reported by an enemy scout
-	var prey: Unit = null
 	var how := ""
 	var src := {}
 	var gun := false
@@ -80,7 +77,6 @@ class Struct:
 const BUCKET := 4
 const BW := 18
 const BD := 11
-const FAVOR_MAX := 100.0
 
 var map: BattleMap
 var rng := RandomNumberGenerator.new()
@@ -97,10 +93,8 @@ var bags: Array[Dictionary] = []
 var traps: Array[Dictionary] = []
 var tunnels: Array[Dictionary] = []
 var shells: Array[Dictionary] = []
-var smokes: Array[Dictionary] = []
 var pending: Array[Dictionary] = []
 var armies: Array[Army]
-var favor := [35.0, 35.0]
 var blind := [false, false] ## has a side with guns lost everyone who could guide them?
 var blown := [0, 0]
 var lost := [0.0, 0.0]
@@ -157,11 +151,6 @@ func _enlist(u: Dictionary, side: int) -> void:
 	if u.has("name"):
 		n.name = u.name
 	match u.order:
-		Defs.Order.PATROL:
-			if n.points.size() > 0:
-				n.state = "patrol"
-				n.legs = [u.p]
-				n.legs.append_array(n.points)
 		Defs.Order.SNEAK:
 			n.hidden = true
 			n.state = "sneak"
@@ -260,7 +249,6 @@ func tick(dt: float) -> void:
 		for u: Unit in by_side[s]:
 			if not u.under:
 				buckets[_bucket(u.p)].append(u)
-		favor[s] = minf(FAVOR_MAX, favor[s] + dt * .95)
 		if blown[s] < 2 and t >= armies[s].waves[blown[s]]:
 			whistle(s)
 	var i := pending.size()
@@ -270,9 +258,6 @@ func tick(dt: float) -> void:
 			var f: Callable = pending[i].f
 			pending.remove_at(i)
 			f.call()
-	for k in range(smokes.size() - 1, -1, -1):
-		if smokes[k].until < t:
-			smokes.remove_at(k)
 	for k in range(shells.size() - 1, -1, -1):
 		var s := shells[k]
 		if t >= s.land:
@@ -375,9 +360,6 @@ func sees(a: Unit, b: Object) -> float:
 			return 0.0
 		if map.tree[c]:
 			clear *= .88
-		for s in smokes:
-			if p.distance_squared_to(s.p) < s.r * s.r:
-				clear *= .7
 	return clear
 
 func cover(u: Unit, from: Vector2) -> float:
@@ -427,7 +409,6 @@ func _step_unit(u: Unit, dt: float) -> void:
 	u.supp = maxf(0.0, u.supp - dt * .28)
 	u.cd -= dt * (.55 if u.supp > .6 else 1.0)
 	u.moving = 0.0
-	u.blessed = maxf(0.0, u.blessed - dt)
 	u.gren -= dt
 	u.think -= dt
 	if u.gun:
@@ -457,8 +438,6 @@ func _step_unit(u: Unit, dt: float) -> void:
 		u.yaw = lerp_angle(u.yaw, atan2(to.x, to.y), minf(1.0, dt * 7.0))
 		if u.cd <= 0.0 and not (u.hidden and u.type == "scout"):
 			_shoot(u, tgt, td)
-	if u.d.has("heal") and _step_medic(u, dt):
-		return
 	match u.state:
 		"to_tunnel":
 			if u.p.distance_to(u.tunnel.a) < 1.1:
@@ -471,12 +450,6 @@ func _step_unit(u: Unit, dt: float) -> void:
 					ev("enter", {u = u})
 			else:
 				_follow(u, u.d.spd, dt, true)
-		"patrol":
-			if u.prey and u.prey.alive and not u.prey.under and u.prey.seen_until > t and u.p.distance_to(u.prey.p) < 16.0:
-				if td > 5.0:
-					_walk(u, (u.prey.p - u.p).normalized(), u.d.spd * 1.15, dt, false)
-			elif not tgt or td > 11.0:
-				_follow(u, u.d.spd * .75, dt, not tgt)
 		"sneak":
 			if not (tgt and u.type == "sniper" and td < 20.0 and absf(u.p.x) < Defs.ZONE + 14.0 and u.p.x * Defs.dir_of(u.side) > 2.0):
 				_follow(u, u.d.spd * .62, dt, true)
@@ -508,8 +481,6 @@ func _step_unit(u: Unit, dt: float) -> void:
 					want = 0.0
 			if close and not u.armor:
 				want = 0.0
-			if u.d.has("heal"):
-				want *= .8
 			if want > 0.0:
 				_follow(u, want, dt, not tgt)
 
@@ -517,6 +488,8 @@ func _think(u: Unit) -> void:
 	u.think = .45 + rng.randf() * .35
 	refresh(u)
 	u.target = _find_target(u) if u.d.dmg else null
+	if u.d.has("guard"):
+		_watch(u)
 	u.led = u.type == "officer"
 	if not u.led:
 		for o: Unit in by_side[u.side]:
@@ -524,17 +497,15 @@ func _think(u: Unit) -> void:
 				u.led = true
 				break
 	u.morale = clampf(u.morale + .6 * (.012 + (.035 if u.led else 0.0) + (.015 if u.trench else 0.0)), 0.0, 1.0)
-	if u.morale < .1 and not u.trench and not u.armor and u.state != "rout" and u.blessed <= 0.0:
+	if u.morale < .1 and not u.trench and not u.armor and u.state != "rout":
 		u.state = "rout"
 		u.rout_t = 5.0 + rng.randf() * 3.0
 		u.hidden = false
 		ev("rout", {u = u})
-	if u.d.has("heal"):
-		u.patient = _find_patient(u)
 	if u.d.has("stealth"):
 		_spy(u)
 
-## Scouts and sneaking snipers report what is near them, and sneaking units may be spotted by sentries and patrols.
+## Scouts and sneaking snipers report what is near them, and sneaking units may be spotted by anyone they pass close to.
 func _spy(u: Unit) -> void:
 	var sneaking := u.state == "sneak" or u.state == "lurk"
 	var sight: float = u.d.sight
@@ -553,27 +524,38 @@ func _spy(u: Unit) -> void:
 		if e.side == u.side:
 			continue
 		var q := e.p.distance_to(u.p)
-		var spot := watch_range(e.type, e.state == "patrol")
+		var spot := watch_range(e.type)
 		if q < spot and rng.randf() < hide * .55 * (1.0 - .5 * q / spot):
 			u.seen_until = t + 7.0
-			if e.state == "patrol":
-				e.prey = u
 	var was := u.hidden
 	u.hidden = u.seen_until < t
 	if was and not u.hidden:
 		ev("spotted", {u = u})
 
-static func watch_range(type: String, patrolling: bool) -> float:
-	if patrolling:
-		return 9.0 if type == "scout" or type == "sniper" else 7.5
+## A guard uncovers every enemy scout and sniper inside its circle and goes for the nearest.
+func _watch(u: Unit) -> void:
+	if u.state == "rout":
+		return
+	var best: float = u.d.guard
+	for e in near(u.p, u.d.guard):
+		if e.side == u.side or not e.d.has("stealth"):
+			continue
+		e.seen_until = t + 3.0
+		if e.hidden:
+			e.hidden = false
+			ev("spotted", {u = e})
+		var q := e.p.distance_to(u.p)
+		if q < best:
+			best = q
+			u.target = e
+
+static func watch_range(type: String) -> float:
 	return 5.0 if type == "scout" or type == "officer" else 2.6
 
 ## Walks along the unit's legs, finding a path for each one.
 func _follow(u: Unit, spd: float, dt: float, face: bool) -> void:
 	if u.leg >= u.legs.size():
-		if u.state == "patrol":
-			u.leg = 0
-		elif u.state == "sneak":
+		if u.state == "sneak":
 			u.state = "lurk"
 			return
 		else:
@@ -601,7 +583,7 @@ func _follow(u: Unit, spd: float, dt: float, face: bool) -> void:
 	_walk(u, (to + to.orthogonal() * u.strayed * .22).normalized(), spd, dt, face)
 
 func _walk(u: Unit, v: Vector2, spd: float, dt: float, face: bool) -> void:
-	var s := spd * (1.0 - u.supp * (0.0 if u.armor else .72)) * (1.25 if u.blessed > 0.0 else 1.0)
+	var s := spd * (1.0 - u.supp * (0.0 if u.armor else .72))
 	if wire_at.has(u.c):
 		var w: Dictionary = wire_at[u.c]
 		if u.vehicle:
@@ -707,30 +689,6 @@ func _step_under(u: Unit, dt: float) -> void:
 		ev("emerge", {u = u})
 	refresh(u)
 
-func _find_patient(u: Unit) -> Unit:
-	var b: Unit = null
-	var s := 14.0
-	for o: Unit in by_side[u.side]:
-		if o != u and o.alive and o.hp < o.maxhp * .85 and not o.armor and not o.gun and not o.under and not o.hidden:
-			var q := o.p.distance_to(u.p) + o.hp / o.maxhp * 6.0
-			if q < s:
-				s = q
-				b = o
-	return b
-
-func _step_medic(u: Unit, dt: float) -> bool:
-	var o := u.patient
-	if not o or not o.alive or o.under:
-		return false
-	if o.p.distance_to(u.p) > 1.5:
-		_walk(u, (o.p - u.p).normalized(), u.d.spd, dt, true)
-		return true
-	o.hp = minf(o.maxhp, o.hp + u.d.heal * dt)
-	if u.cd <= 0.0:
-		u.cd = 1.0
-		ev("heal", {p = o.p})
-	return true
-
 func _shoot(u: Unit, e: Object, q: float) -> void:
 	var d := u.d
 	var is_s := e is Struct
@@ -758,6 +716,11 @@ func _shoot(u: Unit, e: Object, q: float) -> void:
 		u.cd = d.cd
 		var at: Vector2 = e.p + Vector2.from_angle(rng.randf() * TAU) * rng.randf() * 1.3
 		ev("cannon", {u = u, p = at}); later(.15, func() -> void: explode(at, 1.7, d.dmg, u.side, "small", u)); return
+	if d.has("guard") and not is_s and e.d.has("stealth") and q <= d.guard:
+		u.cd = d.cd
+		ev("shot", {u = u, e = e, hit = true})
+		hurt(e, 200.0, u, "bullet", u.side, u.p)
+		return
 	if not is_s and not e.armor and q < 1.9 and u.type != "mg":
 		u.cd = 1.0
 		ev("melee", {u = u, e = e})
@@ -800,8 +763,7 @@ func _shoot(u: Unit, e: Object, q: float) -> void:
 	if u.hidden and rng.randf() < .3 and near(u.p, 13.0).any(func(o: Unit) -> bool: return o.side != u.side): u.seen_until = t + 8.0; u.hidden = false; ev("spotted", {u = u})
 	if not e.armor:
 		e.supp = minf(1.0, e.supp + d.get("supp", .06) * (.5 if e.trench else 1.0))
-		if e.blessed <= 0.0:
-			e.morale -= .004
+		e.morale -= .004
 	if hit:
 		hurt(e, d.dmg * rng.randf_range(.8, 1.2) * ((1.0 if d.has("at") else .03) if e.armor else (.5 if e.gun else (.6 if d.has("at") else 1.0))), u, "bullet", u.side, u.p)
 
@@ -846,7 +808,7 @@ func _step_gun(u: Unit) -> void:
 				ev("blind", {s = u.side})
 			return
 		at = pick.p + Vector2(sin(pick.yaw), cos(pick.yaw)) * pick.moving * d.flight * .7
-		spread = (1.2 + u.p.distance_to(at) * .05) * .55
+		spread = 1.2 + u.p.distance_to(at) * .05
 	at += Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * spread
 	u.cd = d.cd * rush * rng.randf_range(.9, 1.15)
 	u.yaw = atan2(at.x - u.p.x, at.y - u.p.y)
@@ -861,7 +823,7 @@ func explode(p: Vector2, r: float, dmg: float, side: int, kind: String, src: Uni
 		var q := maxf(0.0, p.distance_to(u.p) - (.8 if u.vehicle else 0.0))
 		if q > r * 2.4:
 			continue
-		if not u.armor and u.blessed <= 0.0:
+		if not u.armor:
 			var k := 1.0 - q / (r * 2.4)
 			u.supp = minf(1.0, u.supp + .5 * k)
 			u.morale -= .07 * k
@@ -895,7 +857,7 @@ func explode(p: Vector2, r: float, dmg: float, side: int, kind: String, src: Uni
 func hurt(u: Unit, dmg: float, src: Unit, how: String, side: int, from: Vector2) -> void:
 	if not u.alive:
 		return
-	u.hp -= dmg * .85 * (.5 if u.blessed > 0.0 else 1.0)
+	u.hp -= dmg * .85
 	ev("hurt", {u = u, how = how, dmg = dmg})
 	if u.hp > 0.0:
 		return
@@ -906,12 +868,11 @@ func hurt(u: Unit, dmg: float, src: Unit, how: String, side: int, from: Vector2)
 	lost[u.side] += float(u.d.cost)
 	if side == foe:
 		kills[foe] += 1
-		favor[foe] = minf(FAVOR_MAX, favor[foe] + 1.0 + u.d.cost * .07)
 		if src and src.side == foe:
 			src.kills += 1
 	ev("die", {u = u, src = src, how = how, from = from})
 	for o in near(u.p, 4.5):
-		if o.side == u.side and not o.armor and o.blessed <= 0.0:
+		if o.side == u.side and not o.armor:
 			o.morale -= (.3 if u.type == "officer" else .085) * (.6 if o.led else 1.0)
 	if u.type == "flamer" or u.armor: later(.1, func() -> void: explode(u.p, 2.4 if u.armor else 1.7, 80.0, foe, "big" if u.armor else "fire", null))
 
@@ -924,8 +885,6 @@ func hurt_struct(s: Struct, dmg: float, src: Unit, side: int) -> void:
 	s.alive = false
 	lost[s.side] += 100.0 if s.type == "hq" else float(s.d.cost)
 	ev("ruin", {s = s})
-	if src and side != s.side:
-		favor[side] = minf(FAVOR_MAX, favor[side] + 6.0)
 	if s.type == "hq":
 		finish(1 - s.side, "The command post was destroyed")
 
@@ -945,24 +904,3 @@ func _step_struct(s: Struct, dt: float) -> void:
 			if s.cap >= 1.0:
 				ev("captured", {s = s})
 				finish(1 - s.side, "The command post was captured")
-
-func power(s: int, key: String, p: Vector2) -> bool:
-	var d: Dictionary = Defs.POWERS[key]
-	if over or favor[s] < d.cost:
-		return false
-	favor[s] -= d.cost
-	ev("power", {side = s, key = key, p = p})
-	match key:
-		"smoke":
-			smokes.append({p = p, r = d.r, until = t + 16.0, from = t})
-		"rally":
-			for u: Unit in by_side[s]:
-				if u.alive and not u.under and u.p.distance_to(p) < d.r:
-					u.hp = minf(u.maxhp, u.hp + u.maxhp * .5)
-					u.morale = 1.0
-					u.supp = 0.0
-					u.blessed = 9.0
-					if u.state == "rout":
-						u.state = u.home_state
-						u.path = PackedVector2Array()
-	return true

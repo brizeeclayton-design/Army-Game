@@ -20,7 +20,6 @@ var lasting := ""                  ## a message that stays up until it is cleare
 var link: Online                   ## set up in _ready; link.on while playing over the internet
 var state := "title"
 var vs_ai := false
-var powers_on := true
 var rounds := 3
 var round_n := 0
 var wins := [0, 0]
@@ -29,13 +28,11 @@ var armies: Array[Army] = []
 var sim: BattleSim
 var seed_n := 0
 var rng := RandomNumberGenerator.new()
-var ai_mem := {}
 var side := 0
 var tab := "place"
 var speed := 1.0
 var speed_before := 1.0
 var owed := 0.0
-var aiming := {}                   ## {side, key} while a power waits for its target
 var director := false
 var heat := Vector3.ZERO
 var cut_t := 0.0
@@ -147,9 +144,6 @@ func _title() -> void:
 	var group := ButtonGroup.new()
 	for n in [1, 3, 5]: var b := Look.button("One" if n == 1 else "Best of %d" % n, func() -> void: rounds = n, 17, true); b.button_group = group; b.button_pressed = n == rounds; r.add_child(b)
 	c.add_child(r)
-	var p := Look.row(8)
-	p.add_child(Look.grow(Look.label("Powers from above", 19)))
-	var pb := Look.button("On" if powers_on else "Off", func() -> void: pass, 17, true); pb.button_pressed = powers_on; pb.toggled.connect(func(on: bool) -> void: powers_on = on; pb.text = "On" if on else "Off"); pb.tooltip_text = "Lets each player call down smoke and rallies while watching the battle.\nOff means you only watch."; p.add_child(pb); c.add_child(p)
 	c.add_child(_volume("Volume", "Master"))
 	c.add_child(_volume("Battle sounds", "Battle"))
 	if not Online.web():
@@ -493,6 +487,8 @@ func _tab_build(box: Container) -> void:
 func _tab_orders(box: Container, a: Army) -> void:
 	hud.picked = Look.label("", 20, Look.INK, Look.bold, true)
 	box.add_child(hud.picked)
+	hud.goal = Look.label("Click the table where they should sneak to. Click again to change it. Hold Shift to add a stop.", 17, Look.GOLD, null, true)
+	box.add_child(hud.goal)
 	var r := Look.row(6); r.add_child(Look.button("Whole army", func() -> void: plan.select_where(func(_u: Dictionary) -> bool: return true), 17)); r.add_child(Look.button("Same type", func() -> void: var types := plan.selection.map(func(u: Dictionary) -> String: return u.type); plan.select_where(func(u: Dictionary) -> bool: return u.type in types), 17)); r.add_child(Look.button("Scouts", func() -> void: plan.select_where(func(u: Dictionary) -> bool: return Defs.UNITS[u.type].has("stealth")), 17)); box.add_child(r)
 	var g := GridContainer.new()
 	g.columns = 3
@@ -500,8 +496,8 @@ func _tab_orders(box: Container, a: Army) -> void:
 	g.add_theme_constant_override("v_separation", 6)
 	box.add_child(g)
 	hud.orders = []
-	var tips := ["Stay put and shoot.", "Go over the top at the whistle and head straight for the enemy.", "Swing round the left side of the table.", "Swing round the right side of the table.", "Walk a beat between the points you click. Patrols find enemy scouts and snipers from much farther away.", "Scouts and snipers only. Creep to the points you click. Scouts report what they see the night before the battle."]
-	for i in 6: var b := Look.button(Defs.ORDER_NAMES[i], func() -> void: plan.give_order(i), 18, true); b.tooltip_text = tips[i]; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(b); hud.orders.append(b)
+	var tips := ["Stay put and shoot.", "Go over the top at the whistle and head straight for the enemy.", "Swing round the left side of the table.", "Swing round the right side of the table.", "Scouts and snipers only. Creep to the spot you click on the table. Scouts report what they see the night before the battle."]
+	for i in Defs.ORDER_NAMES.size(): var b := Look.button(Defs.ORDER_NAMES[i], func() -> void: plan.give_order(i), 18, true); b.tooltip_text = tips[i]; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(b); hud.orders.append(b)
 	var w := Look.row(6)
 	w.add_child(Look.grow(Look.label("Goes on the", 18)))
 	hud.waves = []
@@ -533,11 +529,12 @@ func _on_picked() -> void:
 	for k: String in kinds:
 		bits.append("%d %s" % [kinds[k], Defs.plural(k)] if kinds[k] > 1 else "1 " + Defs.UNITS[k].name.to_lower())
 	hud.picked.text = "Click a soldier, or drag a box round several." if s.is_empty() else (Defs.UNITS[s[0].type].name if s.size() == 1 else ", ".join(bits))
-	for i in 6: hud.orders[i].disabled = s.is_empty(); hud.orders[i].set_pressed_no_signal(s.size() > 0 and s.all(func(u: Dictionary) -> bool: return u.order == i))
+	for i in hud.orders.size(): hud.orders[i].disabled = s.is_empty(); hud.orders[i].set_pressed_no_signal(s.size() > 0 and s.all(func(u: Dictionary) -> bool: return u.order == i))
 	for i in 2: hud.waves[i].disabled = s.is_empty(); hud.waves[i].set_pressed_no_signal(s.size() > 0 and s.all(func(u: Dictionary) -> bool: return u.wave == i + 1 and u.order in [1, 2, 3]))
+	hud.goal.visible = plan.aiming_sneak()
 	hud.route.disabled = not s.any(func(u: Dictionary) -> bool: return u.order == Defs.Order.ATTACK)
 	if plan.tool_ in Planner.POINT_TOOLS:
-		say({"patrol": "Click the points of the patrol. Right-click when done.", "sneak": "Click where they should creep to. Right-click when done.", "route": "Click points to pass through. Right-click when done."}[plan.tool_])
+		say("Click points to pass through. Right-click when done.")
 		hint = true
 func _refresh_dock() -> void:
 	if hint and plan.tool_ == "":
@@ -564,6 +561,8 @@ func _refresh_dock() -> void:
 		hud.rest.disabled = left < 1
 	if hud.has("barrage"):
 		hud.barrage.text = "Click the table to aim" if plan.tool_ == "barrage" else ("Pick a target" if a.barrage == Vector2.INF else "Change target")
+	if hud.has("goal"):
+		hud.goal.visible = plan.aiming_sneak()
 	if hud.has("route"):
 		hud.route.set_pressed_no_signal(plan.tool_ == "route")
 func _place_rest() -> void:
@@ -604,7 +603,6 @@ func _ready_up() -> void:
 func _needs_report(s: int) -> bool:
 	return not (vs_ai and s == 1) and not (link.on and s != link.me) and armies[s].intel.lines.size() > 0
 func _night() -> void:
-	for a in armies: a.units = a.units.filter(func(u: Dictionary) -> bool: return u.order != Defs.Order.PATROL or u.points.size() > 0 or true)
 	map.set_stamps(map.old_stamps + armies[0].stamps + armies[1].stamps)
 	Recon.run(map, armies, seed_n)
 	if vs_ai:
@@ -651,7 +649,6 @@ func _muster() -> void:
 	view.start_battle(sim)
 	air.grit_goal = .45
 	_wipe()
-	ai_mem = {}
 	var c := Look.col(10)
 	c.alignment = BoxContainer.ALIGNMENT_CENTER
 	var l := Look.label("Both armies are in place", 26, Look.INK, Look.bold)
@@ -676,7 +673,6 @@ func _fight() -> void:
 	feed.clear()
 	watched = null
 	director = false
-	aiming = {}
 	air.grit_goal = 1.0
 	sound.play("bugle", Vector3.ZERO, 6)
 	rig.home()
@@ -706,10 +702,6 @@ func _fight() -> void:
 	hud.speeds = []
 	for i in SPEEDS.size(): var b := Look.button(SPEED_NAMES[i], func() -> void: _set_speed(SPEEDS[i]), 20, true); b.custom_minimum_size.x = 58; bar.add_child(b); hud.speeds.append(b)
 	bar.add_child(VSeparator.new()); hud.director = Look.button("Follow the action", _toggle_director, 18, true); hud.director.tooltip_text = "The camera cuts to wherever the fighting is worst."; bar.add_child(hud.director); bar.add_child(Look.button("Whole table", func() -> void: director = false; hud.director.button_pressed = false; watched = null; rig.home(), 18)); bar.add_child(VSeparator.new()); bar.add_child(_volume("Volume", "Master", 0)); _pin(Look.panel(bar, 8, Look.PANEL, .82), Control.PRESET_CENTER_BOTTOM, 14)
-	if powers_on:
-		for s in 2:
-			if _commands(s):
-				_power_panel(s)
 	hud.feed = Look.col(3)
 	hud.feed.custom_minimum_size.x = 330
 	hud.feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -721,35 +713,6 @@ func _fight() -> void:
 	_pin(cp, Control.PRESET_TOP_RIGHT, 16)
 	_show_speed(1.0)
 	say("Click any soldier to follow them. Scroll to zoom, drag to look around.")
-func _power_panel(s: int) -> void:
-	var c := Look.col(6)
-	c.custom_minimum_size.x = 168
-	c.add_child(Look.label("%s's hand" % Defs.SIDES[s].short, 21, Defs.SIDES[s].ui, Look.stencil))
-	var bar := ProgressBar.new()
-	bar.show_percentage = false
-	bar.custom_minimum_size.y = 12
-	bar.max_value = 100
-	bar.add_theme_stylebox_override("fill", Look.flat(Defs.SIDES[s].ui, 4, 0))
-	bar.add_theme_stylebox_override("background", Look.flat(Look.RAISED, 4, 0))
-	c.add_child(bar)
-	hud["favor%d" % s] = bar
-	var list := []
-	var i := 0
-	for k: String in Defs.POWERS: var d: Dictionary = Defs.POWERS[k]; var b := Look.button("%s  %d" % [d.name, d.cost], func() -> void: _arm(s, k), 19, true); b.tooltip_text = "%s.\nCosts %d favour. Favour grows with time and kills. Key %d." % [d.blurb, d.cost, i + 1 + (5 if s and not link.on else 0)]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; c.add_child(b); list.append([b, k]); i += 1
-	hud["powers%d" % s] = list
-	_pin(Look.panel(c, 12, Look.PANEL, .82), Control.PRESET_BOTTOM_LEFT if s == 0 else Control.PRESET_BOTTOM_RIGHT, 14)
-func _arm(s: int, k: String) -> void:
-	if sim.favor[s] < Defs.POWERS[k].cost:
-		say("Not enough favour yet. It grows with time and kills.")
-		aiming = {}
-	elif aiming.get("side") == s and aiming.get("key") == k:
-		aiming = {}
-	else:
-		aiming = {side = s, key = k}
-		say("%s: click where it should land." % Defs.POWERS[k].name)
-## Does someone at this screen command side s?
-func _commands(s: int) -> bool:
-	return s == link.me if link.on else not (vs_ai and s == 1)
 func _set_speed(v: float) -> void:
 	if link.on:
 		link.ask(["speed", v]) # both players share one clock
@@ -790,6 +753,8 @@ func _process(dt: float) -> void:
 	screen.queue_redraw()
 	if state == "battle":
 		_refresh_battle()
+	elif not plan.active:
+		view.dots.clear()
 
 func _run_battle(dt: float) -> void:
 	var game_dt := dt * speed
@@ -817,8 +782,6 @@ func _run_battle(dt: float) -> void:
 		_end_battle()
 func _tick() -> void:
 	sim.tick(Defs.TICK)
-	if vs_ai and powers_on:
-		Computer.think(sim, 1, ai_mem, rng)
 	_note(sim.events)
 	view.consume(sim.events)
 	sim.events.clear()
@@ -845,8 +808,6 @@ func _note(ev: Array[Dictionary]) -> void:
 			"emerge":
 				if e.u.id % 4 == 0:
 					_feed("%s troops burst from a tunnel" % Defs.SIDES[e.u.side].short, e.u.side)
-			"power":
-				_feed("%s calls down %s" % [Defs.SIDES[e.side].short, Defs.POWERS[e.key].name.to_lower()], e.side)
 func _feed(s: String, who: int) -> void:
 	if not hud.has("feed"):
 		return
@@ -872,19 +833,12 @@ func _refresh_battle() -> void:
 				if u.alive:
 					men += 1
 			hud["tally%d" % s].text = "%d standing, %d points" % [men, sim.score(s)]
-		if hud.has("powers%d" % s):
-			hud["favor%d" % s].value = sim.favor[s]
-			for b: Array in hud["powers%d" % s]:
-				b[0].modulate.a = 1.0 if sim.favor[s] >= Defs.POWERS[b[1]].cost else .45
-				b[0].set_pressed_no_signal(aiming.get("side") == s and aiming.get("key") == b[1])
 	hud.director.set_pressed_no_signal(director)
-	var b4 := Vector4.ZERO
-	if aiming:
-		var h: Variant = map.ray_hit.callv(rig.ray(get_viewport().get_mouse_position()))
-		if h != null:
-			b4 = Vector4(h.x, h.y, Defs.POWERS[aiming.key].r, 1.0)
-		view.terrain.set_shader_parameter("brush_color", Defs.SIDES[aiming.side].ui)
-	view.terrain.set_shader_parameter("brush", b4)
+	view.dots.clear()
+	if link.on or vs_ai: # on a shared screen the other player would see them too
+		for u: BattleSim.Unit in sim.by_side[link.me if link.on else 0]:
+			if u.type == "guard" and u.alive and u.state != "rout":
+				view.circle(u.p, u.d.guard, Color(.45, .85, 1.0, .6))
 	hud.card_box.visible = watched != null
 	if watched:
 		hud.card.text = "%s\n%s\n%s\nHealth %d of %d. Kills %d." % [watched.name, watched.d.name, _mood(watched), maxi(0, ceili(watched.hp)), int(watched.maxhp), watched.kills]
@@ -897,17 +851,14 @@ func _mood(u: BattleSim.Unit) -> String:
 		return "Running for their life"
 	if u.hidden:
 		return "Hidden from the enemy"
-	if u.blessed > 0.0:
-		return "Watched over from above"
 	if u.supp > .6:
 		return "Pinned down"
-	return {"hold": "Holding the line", "advance": "Going over the top", "patrol": "On patrol", "to_tunnel": "Heading for the tunnel", "sneak": "Sneaking", "lurk": "Lying in wait"}.get(u.state, "Fighting")
+	return {"hold": "Holding the line", "advance": "Going over the top", "to_tunnel": "Heading for the tunnel", "sneak": "Sneaking", "lurk": "Lying in wait"}.get(u.state, "Fighting")
 
 func _end_battle() -> void:
 	state = "over"
 	rig.follow = null
 	watched = null
-	aiming = {}
 	view.terrain.set_shader_parameter("brush", Vector4.ZERO)
 	var w: int = sim.over.winner
 	if w >= 0:
@@ -1027,26 +978,12 @@ func _battle_input(e: InputEvent) -> void:
 			_set_speed(speed_before if speed == 0.0 else 0.0)
 		elif e.keycode == KEY_BRACKETLEFT or e.keycode == KEY_BRACKETRIGHT:
 			_set_speed(SPEEDS[clampi(SPEEDS.find(speed) + (1 if e.keycode == KEY_BRACKETRIGHT else -1), 1, 5)])
-		elif e.keycode >= KEY_0 and e.keycode <= KEY_9 and powers_on:
-			var n: int = (e.keycode - KEY_0 + 9) % 10
-			var s := link.me if link.on else n / 5
-			var i := n % 5
-			if i < Defs.POWERS.size() and _commands(s) and (n < 5 or not link.on):
-				_arm(s, Defs.POWERS.keys()[i])
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT and not e.pressed:
-		aiming = {}
 		watched = null
 		rig.follow = null
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed and press.distance_to(e.position) < 6.0:
 		var h: Variant = map.ray_hit.callv(rig.ray(e.position))
 		if h == null:
-			return
-		if aiming:
-			if link.on:
-				link.ask(["power", aiming.key, float(h.x), float(h.y)])
-			else:
-				sim.power(aiming.side, aiming.key, h)
-			aiming = {}
 			return
 		var q := view.piece_at(h, .7)
 		if q and q.ref is BattleSim.Unit:

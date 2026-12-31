@@ -5,7 +5,7 @@ signal changed
 signal picked
 signal said(text: String)
 
-const POINT_TOOLS := ["patrol", "sneak", "route"]
+const POINT_TOOLS := ["route"]
 const ORDER_COLORS := [Color(.92, .92, .86, .5), Color(1.0, .8, .2, .95), Color(.3, .85, .9, .95), Color(.3, .85, .9, .95), Color(.35, .6, 1.0, .95), Color(.78, .5, 1.0, .95)]
 var map: BattleMap
 var view: TableView
@@ -48,6 +48,10 @@ func end() -> void:
 	view.dots.clear()
 	view.terrain.set_shader_parameter("zone", 0.0)
 	view.terrain.set_shader_parameter("brush", Vector4.ZERO)
+
+## With sneaking soldiers picked, a click on the table sends them there, and leaves any snipers on Hold where they are. No button needed.
+func aiming_sneak() -> bool:
+	return active and tool_ == "" and selection.any(func(u: Dictionary) -> bool: return u.order == Defs.Order.SNEAK) and selection.all(func(u: Dictionary) -> bool: return Defs.UNITS[u.type].has("stealth"))
 
 func set_tool(t: String) -> void:
 	if hand:
@@ -122,7 +126,7 @@ func can_drop(p: Vector2) -> bool:
 				return army.in_zone(p) and map.can_dig(p)
 			var l := start.distance_to(p)
 			return l > 4.0 and l <= Defs.TUNNEL_MAX and map.can_dig(p) and p.x * Defs.dir_of(army.side) < Defs.ZONE - 1.0
-		"patrol", "sneak", "route", "barrage":
+		"route", "barrage":
 			return map.in_bounds(p, 1.0)
 	return true
 
@@ -147,6 +151,10 @@ func input(e: InputEvent) -> void: ## mouse events that the interface didn't tak
 			_release(e)
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT and not e.pressed and tool_:
 		set_tool("")
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT and not e.pressed and selection:
+		selection.clear()
+		_rings()
+		picked.emit()
 	elif e is InputEventKey and e.pressed:
 		if e.keycode == KEY_Z and e.is_command_or_control_pressed():
 			step_back()
@@ -275,6 +283,10 @@ func _release(e: InputEventMouseButton) -> void:
 	if boxing:
 		boxing = false
 		if box.size.length() < 8.0:
+			if aiming_sneak():
+				box = Rect2()
+				_send_sneaks(mouse, e.shift_pressed)
+				return
 			selection.clear()
 		else:
 			if not e.shift_pressed:
@@ -288,7 +300,10 @@ func _release(e: InputEventMouseButton) -> void:
 	if moving:
 		if moving[0][0].lift_goal > 0.0:
 			_land()
-		moving.clear()
+			moving.clear()
+		else: # only a click, so show their orders
+			moving.clear()
+			picked.emit()
 		return
 	if tool_ == "tunnel" and start != Vector2.INF:
 		var n := ceili(start.distance_to(mouse) / 2.0) * 3
@@ -423,22 +438,28 @@ func select_where(f: Callable) -> void: selection.assign(army.units.filter(func(
 func give_order(o: int) -> void:
 	var skipped := 0
 	var n := 0
+	var same := true
 	snapshot()
 	for u in selection:
-		if u.type in Defs.GUNS or o == Defs.Order.SNEAK and not Defs.UNITS[u.type].has("stealth"):
+		if u.type in Defs.GUNS or u.type == "guard" and o != Defs.Order.HOLD or o == Defs.Order.SNEAK and not Defs.UNITS[u.type].has("stealth"):
 			skipped += 1
 			continue
+		if u.order != o or o != Defs.Order.SNEAK and u.points or o == Defs.Order.SNEAK and u.points.is_empty():
+			same = false
+		if o != Defs.Order.SNEAK:
+			u.points = []
+		elif u.order != o or u.points.is_empty(): # somewhere to go until the player picks a spot
+			u.points = [map.nearest_open(Army.sneak_to(u.p))]
 		u.order = o
-		u.points = []
 		n += 1
-	if n == 0:
+	if n == 0 or same: # nothing to undo
 		undo.pop_back()
 	if skipped:
-		said.emit("Only scouts and snipers can sneak." if o == Defs.Order.SNEAK else "Guns follow the barrage plan instead.")
+		said.emit("Only scouts and snipers can sneak." if o == Defs.Order.SNEAK else ("Guards stay at their post." if selection.any(func(u: Dictionary) -> bool: return u.type == "guard") else "Guns follow the barrage plan instead."))
 	elif n:
 		sound.click("tick", 1.2)
 	_rings()
-	set_tool("patrol" if o == Defs.Order.PATROL and n else ("sneak" if o == Defs.Order.SNEAK and n else ""))
+	set_tool("")
 	picked.emit()
 func set_wave(w: int) -> void:
 	snapshot()
@@ -449,7 +470,7 @@ func set_wave(w: int) -> void:
 func _add_point(p: Vector2) -> void:
 	if not map.in_bounds(p, 1.0):
 		return
-	var mid := Vector2.ZERO; var who := selection.filter(func(u: Dictionary) -> bool: return u.order == (Defs.Order.PATROL if tool_ == "patrol" else Defs.Order.SNEAK if tool_ == "sneak" else Defs.Order.ATTACK))
+	var mid := Vector2.ZERO; var who := selection.filter(func(u: Dictionary) -> bool: return u.order == Defs.Order.ATTACK)
 	if who.is_empty():
 		return
 	snapshot()
@@ -457,6 +478,21 @@ func _add_point(p: Vector2) -> void:
 		mid += u.p / who.size()
 	for u: Dictionary in who:
 		u.points.append(map.nearest_open(p + (u.p - mid) * .7))
+	sound.click("tick", 1.4)
+	picked.emit()
+
+func _send_sneaks(p: Vector2, more: bool) -> void: # more: add another stop after the ones they have
+	if not map.in_bounds(p, 1.0):
+		said.emit("Click somewhere on the table.")
+		return
+	snapshot()
+	var mid := Vector2.ZERO
+	var who := selection.filter(func(u: Dictionary) -> bool: return u.order == Defs.Order.SNEAK)
+	for u: Dictionary in who:
+		mid += u.p / who.size()
+	for u: Dictionary in who:
+		var to := map.nearest_open(p + (u.p - mid) * .35)
+		u.points = u.points + [to] if more else [to]
 	sound.click("tick", 1.4)
 	picked.emit()
 
@@ -481,6 +517,8 @@ func _process(_dt: float) -> void:
 	var good := can_drop(mouse)
 	if tool_ and over:
 		b = Vector4(mouse.x, mouse.y, Defs.info(tool_.substr(6)).r * 1.4 if hand else (4.0 if tool_ == "barrage" else .75), 1.0)
+	if aiming_sneak() and over and not down and not view.piece_at(mouse):
+		b = Vector4(mouse.x, mouse.y, 1.0, 1.0)
 	view.terrain.set_shader_parameter("brush", b)
 	view.terrain.set_shader_parameter("brush_color", Color(1, .75, .2) if good else Color(1, .15, .08))
 	_lines()
@@ -497,6 +535,9 @@ func _lines() -> void:
 	var dir := Defs.dir_of(army.side)
 	if tool_ == "tunnel" and start != Vector2.INF:
 		_line(start, mouse, Color(1, .8, .4) if can_drop(mouse) else Color(1, .3, .2), .2, .5)
+	for q in view.pieces: # what each guard covers
+		if q.type == "guard" and q.side == army.side and not q.ghost and not q.hide:
+			view.circle(Vector2(q.goal.x, q.goal.z), Defs.UNITS.guard.guard, Color(.45, .85, 1.0, .85))
 	for k in army.tunnels:
 		_line(k.a, k.b, Color(.95, .75, .4, .7), .12, .8)
 	if army.barrage != Vector2.INF and army.has_guns():
@@ -509,9 +550,7 @@ func _lines() -> void:
 			for p: Vector2 in u.points:
 				_line(at, p, c, r)
 				at = p
-			view.dots.append({p = at, r = .45, col = c, kind = 1.0})
-			if u.order == Defs.Order.PATROL and sel:
-				_line(at, u.p, c, r)
+			view.dots.append({p = at, r = .9 if sel else .45, col = c, kind = 1.0})
 			if u.order == Defs.Order.ATTACK and sel:
 				_line(at, at + Vector2(dir * 5.0, 0), c, r)
 		elif u.order == Defs.Order.ATTACK and sel:

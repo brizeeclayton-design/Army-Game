@@ -413,6 +413,13 @@ func _adopt(o: Object, drop := 0.0) -> Piece:
 	by_ref[o.id] = q
 	return q
 
+## A dotted circle that follows the ground.
+func circle(p: Vector2, r: float, c: Color) -> void:
+	var n := int(r * 6.0)
+	for i in n:
+		var q := p + Vector2.from_angle(i * TAU / n) * r
+		if dots.size() < 950 and map.in_bounds(q):
+			dots.append({p = q, r = .15, col = c, kind = 2.0})
 func piece_at(p: Vector2, extra := .35) -> Piece:
 	var best: Piece = null
 	var bd := 1e9
@@ -564,9 +571,6 @@ func consume(events: Array[Dictionary]) -> void:
 				fx.chips(p + Vector3(0, 1.2, 0), map.biome.leaf[e.tree.leaf], 14, 1.2)
 				fx.chips(p + Vector3(0, .8, 0), Color("5b4230"), 6)
 				_heard(p, "clack", 0, .5)
-			"heal":
-				for i in 2:
-					var f := fx.add(1, at(e.p, .8 + i * .4) + Fx.rnd(.3), Vector3(0, 1.2, 0), .7, .3, .1, Color(.6, 1.0, .55) * .9)
 			"spotted":
 				for i in 6:
 					fx.add(1, at(e.u.p, 2.2), Vector3.ZERO, .7, .2, 1.1, Color(1.0, .3, .15) * .5)
@@ -576,20 +580,6 @@ func consume(events: Array[Dictionary]) -> void:
 					if q.side == e.side and q.ref is BattleSim.Unit and q.ref.go:
 						q.v.y += 3.5 + randf()
 						q.vp += 2
-			"power":
-				if e.key == "smoke":
-					for i in 50:
-						var a := randf() * TAU
-						var d := sqrt(randf()) * 5.2
-						var f := fx.add(0, at(e.p + Vector2(cos(a), sin(a)) * d, .4), Vector3(randf_range(-.15, .15), .12, randf_range(-.15, .15)), randf_range(12, 17), .3, randf_range(1.0, 1.9), Color(.62, .61, .58).darkened(randf() * .15))
-						f.drag = .2
-				elif e.key == "rally":
-					_heard(at(e.p), "bugle", 4)
-					for i in 40:
-						var a := randf() * TAU
-						var d := sqrt(randf()) * 6.0
-						fx.add(1, at(e.p + Vector2(cos(a), sin(a)) * d, randf() * 1.5), Vector3(0, randf_range(1.5, 5), 0), randf_range(.8, 1.9), .35, .1, Color(1.0, .82, .4) * 1.2)
-					fx.lamp(at(e.p, 5), 22)
 			"captured":
 				var q: Piece = by_ref.get(e.s.id)
 				q.v.y = 6
@@ -690,7 +680,7 @@ func _move_piece(q: Piece, dt: float) -> void:
 			var hid: bool = u.hidden
 			q.tint = move_toward(q.tint, .62 if hid else 1.0, dt * 2.0)
 			q.dashed = hid
-			q.ring = Color(.95, .95, .85, .55) if hid else (Color(1.0, .82, .35, .9) if u.blessed > 0.0 else (Color(1.0, .25, .12, .8) if u.marked_until > sim.t or u.seen_until > sim.t and u.d.has("stealth") else Color(0, 0, 0, 0)))
+			q.ring = Color(.95, .95, .85, .55) if hid else (Color(1.0, .25, .12, .8) if u.marked_until > sim.t or u.seen_until > sim.t and u.d.has("stealth") else Color(0, 0, 0, 0))
 	var flat := Vector2(q.goal.x - q.p.x, q.goal.z - q.p.z)
 	var kx := 90.0
 	var dx := 15.0

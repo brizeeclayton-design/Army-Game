@@ -11,7 +11,7 @@ func _init() -> void:
 			for s in 2: Computer.place_hq(map, a[s])
 			a[0].add_unit(gun, Vector2(x, 0))
 			if c[0]: a[0].add_unit(c[0], Vector2(c[2], 0), c[1]).points = []
-			for i in 5: a[1].add_unit("medic", Vector2(12, i * 1.3 - 2.6), Defs.Order.HOLD)
+			for i in 5: a[1].add_unit("flamer", Vector2(12, i * 1.3 - 2.6), Defs.Order.HOLD)
 			var sim := BattleSim.new(map, a, 3)
 			var fired := false
 			var told := false

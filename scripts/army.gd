@@ -27,9 +27,12 @@ func add_unit(type: String, p: Vector2, order := -1, wave := 1) -> Dictionary:
 	var o: int = Defs.UNITS[type].order if order < 0 else order
 	var u := {type = type, p = p, order = o, wave = wave, points = []}
 	if o == Defs.Order.SNEAK:
-		u.points = [Vector2(-p.x * .72, clampf(p.y, -17, 17))]
+		u.points = [sneak_to(p)]
 	units.append(u)
 	return u
+
+static func sneak_to(p: Vector2) -> Vector2: # where someone at p sneaks until told otherwise
+	return Vector2(-p.x * .72, clampf(p.y, -17, 17))
 
 ## Everything the battle needs from this plan, ready to send to the other player.
 func pack() -> Dictionary:

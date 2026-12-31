@@ -1,7 +1,7 @@
 class_name Recon
 extends RefCounted
 ## The night before the battle. Scouts and snipers ordered to sneak creep toward their goal,
-## sentries and patrols try to catch them, and whatever they saw goes into their army's intel.
+## guards and sentries try to catch them, and whatever they saw goes into their army's intel.
 
 static func run(map: BattleMap, armies: Array[Army], s: int) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -16,12 +16,7 @@ static func run(map: BattleMap, armies: Array[Army], s: int) -> void:
 					u.name = BattleSim.make_name(u.type, rng)
 				spies.append({u = u, army = a, foe = armies[1 - a.side], path = _path(map, grid, u.p, u.points), at = 0.0, live = true, trail = [u.p]})
 			else:
-				var beat := PackedVector2Array()
-				if u.order == Defs.Order.PATROL and u.points.size() > 0:
-					var pts: Array = u.points.duplicate()
-					pts.append(u.p)
-					beat = _path(map, grid, u.p, pts)
-				watch[a.side].append({u = u, beat = beat, off = rng.randf() * 60.0})
+				watch[a.side].append(u)
 	for step in 90:
 		for y in spies:
 			if not y.live:
@@ -33,16 +28,17 @@ static func run(map: BattleMap, armies: Array[Army], s: int) -> void:
 			y.trail.append(p)
 			_look(map, y, p)
 			var hide: float = d.stealth * (.6 if map.tree[map.cell(p)] or map.in_trench(p) else 1.0)
-			for w in watch[1 - y.army.side]:
-				var q: Vector2 = w.u.p if w.beat.is_empty() else _along(w.beat, fmod(w.off + step * 1.0, maxf(1.0, _length(w.beat))))
-				var reach := BattleSim.watch_range(w.u.type, not w.beat.is_empty())
-				if p.distance_to(q) < reach and rng.randf() < hide * (.034 if not w.beat.is_empty() else .008):
+			for w: Dictionary in watch[1 - y.army.side]:
+				var q := p.distance_to(w.p)
+				var guard: float = Defs.UNITS[w.type].get("guard", 0.0)
+				var caught := q < guard
+				if caught or q < BattleSim.watch_range(w.type) and rng.randf() < hide * .008:
 					y.live = false
 					var foe: Army = y.foe
 					var who: String = y.u.name
-					var by: String = "a patrol" if not w.beat.is_empty() else "a sentry"
+					var by := "a guard" if caught else "a sentry"
 					foe.intel.lines.append("Our %s caught an enemy %s in the dark." % [by.trim_prefix("a "), d.name.to_lower()])
-					if rng.randf() < .5:
+					if caught or rng.randf() < .5:
 						y.army.intel.lines.append("%s was killed by %s." % [who, by])
 						y.army.units.erase(y.u)
 						y.dead = true

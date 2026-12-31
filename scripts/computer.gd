@@ -14,6 +14,8 @@ static func shop(cash: int, rng: RandomNumberGenerator, keep := .4) -> Dictionar
 	add.call("rifle", 6)
 	add.call("scout", 2) # guns only fire at what scouts report
 	add.call("officer")
+	if cash >= 450: # guards keep enemy scouts and snipers off the guns
+		add.call("guard", 2 if cash >= 700 else 1)
 	match ["line", "storm", "armour", "horse"][rng.randi() % 4]:
 		"armour":
 			add.call("tank" if left[0] > 160 else "lighttank")
@@ -23,7 +25,7 @@ static func shop(cash: int, rng: RandomNumberGenerator, keep := .4) -> Dictionar
 			add.call("raider", 4)
 		"line":
 			add.call("mg")
-	var bag := ["rifle", "rifle", "rifle", "rifle", "rifle", "raider", "raider", "grenadier", "lmg", "engineer", "medic", "sniper", "mg", "flamer", "antitank", "cavalry"]
+	var bag := ["rifle", "rifle", "rifle", "rifle", "rifle", "raider", "raider", "grenadier", "lmg", "engineer", "sniper", "mg", "flamer", "antitank", "cavalry"]
 	for i in 80:
 		if left[0] < 10:
 			break
@@ -41,16 +43,25 @@ static func place_hq(map: BattleMap, a: Army) -> void:
 			return
 	a.hq = map.nearest_open(Vector2(s * 30.0, 0))
 
+## The most valuable thing that no guard covers yet.
+static func _to_guard(a: Army) -> Vector2:
+	var covered := func(p: Vector2) -> bool: return a.units.any(func(o: Dictionary) -> bool: return o.type == "guard" and o.p.distance_to(p) < Defs.UNITS.guard.guard - 1.0)
+	var worth := a.units.filter(func(u: Dictionary) -> bool: return (u.type in Defs.GUNS or u.type in ["officer", "mg"]) and not covered.call(u.p))
+	worth.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return (100 if x.type in Defs.GUNS else 0) + Defs.UNITS[x.type].cost > (100 if y.type in Defs.GUNS else 0) + Defs.UNITS[y.type].cost)
+	return worth[0].p if worth else a.hq
+
 static func place_troops(map: BattleMap, a: Army, trenches: Array, rng: RandomNumberGenerator, with_orders := false) -> Array[Dictionary]:
 	var s := -Defs.dir_of(a.side); var front: Array = trenches.filter(func(p: Vector2) -> bool: return p.x * s > Defs.ZONE + .5); var made: Array[Dictionary] = []
-	for type: String in ["mg", "sniper", "antitank", "officer", "rifle", "lmg", "engineer", "grenadier", "flamer", "raider", "scout", "medic", "cavalry", "lighttank", "tank"]:
+	for type: String in ["mg", "sniper", "antitank", "officer", "rifle", "lmg", "engineer", "grenadier", "flamer", "raider", "scout", "cavalry", "lighttank", "tank", "guard"]:
 		while a.reserve.get(type, 0) > 0:
 			var d: Dictionary = Defs.UNITS[type]
 			var p := Vector2.INF
 			for k in 12:
 				var at: Vector2 = front[rng.randi() % front.size()] if front else Vector2(s * rng.randf_range(12, 16), rng.randf_range(-16, 16))
 				if d.has("vehicle") or d.has("mounted"): p = a.find_spot(map, Vector2(s * rng.randf_range(17, 23), rng.randf_range(-14, 14)), d.r, func(q: Vector2) -> bool: return not map.in_trench(q))
-				elif type == "medic" or type == "officer":
+				elif type == "guard":
+					p = a.find_spot(map, _to_guard(a), d.r)
+				elif type == "officer":
 					p = a.find_spot(map, at + Vector2(s * 2.5, 0), d.r)
 				else:
 					var dug: bool = front.size() > 0 and k < 9
@@ -114,7 +125,6 @@ static func build(map: BattleMap, a: Army, rng: RandomNumberGenerator) -> void:
 
 static func give_plan(map: BattleMap, a: Army, rng: RandomNumberGenerator) -> void:
 	var s := -Defs.dir_of(a.side)
-	var walkers := 0
 	var spies := 0
 	a.waves.assign([roundf(rng.randf_range(10, 32)), roundf(rng.randf_range(55, 95))])
 	for u in a.units:
@@ -122,10 +132,6 @@ static func give_plan(map: BattleMap, a: Army, rng: RandomNumberGenerator) -> vo
 			# the first goes deep, the next watches the middle of the field
 			spies += 1
 			u.points = [map.nearest_open(Vector2(-s * (rng.randf_range(16, 25) if spies % 2 else rng.randf_range(4, 9)), rng.randf_range(-15, 15)))]
-		elif u.type == "rifle" and walkers < 2:
-			walkers += 1
-			u.order = Defs.Order.PATROL
-			u.points = [map.nearest_open(Vector2(s * rng.randf_range(12, 24), -14.0 if walkers == 1 else 14.0)), map.nearest_open(Vector2(s * rng.randf_range(12, 24), 0.0))]
 	aim(a, rng)
 
 static func aim(a: Army, rng: RandomNumberGenerator) -> void:
@@ -144,31 +150,3 @@ static func aim(a: Army, rng: RandomNumberGenerator) -> void:
 			if n > best:
 				best = n
 				a.barrage = u.p
-
-static func think(sim: BattleSim, side: int, mem: Dictionary, rng: RandomNumberGenerator) -> void:
-	if sim.t < mem.get("next", 6.0):
-		return
-	mem.next = sim.t + 1.5 + rng.randf() * 2.0
-	var f: float = sim.favor[side]
-	var crowd := func(s: int, r: float, test: Callable) -> Array:
-		var best: BattleSim.Unit = null
-		var n := 0.0
-		for u: BattleSim.Unit in sim.by_side[s]:
-			if not u.alive or u.under or u.hidden or not test.call(u):
-				continue
-			var v := 0.0
-			for o in sim.near(u.p, r):
-				v += (4.0 if o.d.cost > 60 else 1.0) if o.side == s else -1.5
-			if v > n:
-				n = v
-				best = u
-		return [n, best]
-	if f > 30.0:
-		var c: Array = crowd.call(side, 6.0, func(u: BattleSim.Unit) -> bool: return u.hp < u.maxhp * .6 or u.state == "rout")
-		if c[0] >= 3.0:
-			sim.power(side, "rally", c[1].p)
-			return
-	if f > 25.0:
-		var c: Array = crowd.call(side, 6.0, func(u: BattleSim.Unit) -> bool: return u.state == "advance" and absf(u.p.x) < 9.0 and u.supp > .3)
-		if c[0] >= 3.0:
-			sim.power(side, "smoke", c[1].p + Vector2(4.0 * Defs.dir_of(side), 0))

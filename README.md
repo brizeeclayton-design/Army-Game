@@ -4,7 +4,7 @@ Open the project in Godot 4.8 and press F5.
 
 | Where | What |
 |---|---|
-| `scripts/defs.gd` | Every price, health value, range and power. Balance the game here. |
+| `scripts/defs.gd` | Every price, health value, and range. Balance the game here. |
 | `scripts/battle_map.gd` | Random map generation |
 | `scripts/battle_sim.gd` | Battle rules, with no drawing code |
 | `scripts/recon.gd` | The night scouting before a battle |
