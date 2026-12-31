@@ -18,6 +18,8 @@ Controls: scroll to zoom, right-drag to pan, middle-drag to turn, WASD to move, 
 
 Playing online: `server/` holds a small Node server that hands out the browser version and joins two players by room code. Run it with `cd server && npm ci && node server.js`, then open http://localhost:10000. After changing the game, rebuild the browser version with `tools/export_web.sh`, and raise `VERSION` in `scripts/online.gd` if the rules changed.
 
+After changing `models.gd` or `kit.gd`, run `godot --headless --path . -s tools/bake_models.gd`. The models are saved ready-made so the game starts faster. `tools/export_web.sh` does this too.
+
 Automated battles: `godot --headless --path . -s tests/balance.gd -- 20`
 
 Fonts are Saira Stencil One and Barlow Semi Condensed, under the SIL Open Font License (see `assets/fonts`).
