@@ -59,10 +59,6 @@ const video = has("how-to-play.mp4") ? `
 const ld = [{ "@context": "https://schema.org", "@type": "VideoGame", name: NAME, url: BASE + "/", image: BASE + "/img/share.jpg", description: DESC, genre: ["Strategy", "Tactical wargame"], gamePlatform: "Web browser", applicationCategory: "Game", operatingSystem: "Any", playMode: ["SinglePlayer", "MultiPlayer"], numberOfPlayers: { "@type": "QuantitativeValue", minValue: 1, maxValue: 2 }, offers: { "@type": "Offer", price: "0", priceCurrency: "USD", availability: "https://schema.org/InStock" } }];
 if (video) { const v = JSON.parse(fs.readFileSync(path.join(__dirname, "video.json"))); ld.push({ "@context": "https://schema.org", "@type": "VideoObject", name: `How to play ${NAME}`, description: `A full round of ${NAME} explained with captions: hiring, digging, orders, scouts and the battle.`, thumbnailUrl: BASE + "/img/how-to-play.webp", contentUrl: BASE + "/how-to-play.mp4", uploadDate: v.date, duration: v.duration }); }
 
-// Google Search Console checks for this code from time to time, so it has to stay.
-const GOOGLE = "";
-const verify = GOOGLE ? `<meta name="google-site-verification" content="${GOOGLE}">\n` : "";
-
 const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -76,7 +72,7 @@ if (location.hostname === "trench-line-game.onrender.com") location.replace("${B
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${TITLE}</title>
 <meta name="description" content="${DESC}">
-${verify}<link rel="canonical" href="${BASE}/">
+<link rel="canonical" href="${BASE}/">
 <meta name="theme-color" content="#14170f">
 <link rel="icon" type="image/png" href="icon.png">
 <meta property="og:type" content="website">
