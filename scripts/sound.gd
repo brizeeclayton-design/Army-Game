@@ -15,6 +15,8 @@ func _ready() -> void:
 	_buses()
 	for n in ["rifle", "mg", "boom", "pop", "clack", "cannon", "whistle", "flame", "thunder", "bugle", "coin", "dig", "tick"]:
 		streams[n] = load("res://assets/sfx/%s.wav" % n)
+		if OS.has_feature("web"): # hand it to the browser now, so the first shot doesn't wait for it
+			AudioServer.register_stream_as_sample(streams[n])
 	for i in 28:
 		var p := AudioStreamPlayer3D.new()
 		p.unit_size = 55

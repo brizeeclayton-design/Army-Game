@@ -75,6 +75,7 @@ func _ready() -> void:
 	plan.picked.connect(_on_picked)
 	thumbs.shoot(Defs.TROOPS + Defs.GUNS + Defs.STRUCTS.keys() + ["wire", "sandbag", "mine", "leaves", "hatch"])
 	_title()
+	view.fx.warm_up()
 	var room := Online.invited()
 	if room:
 		link.join(room, Online.server())
@@ -851,13 +852,17 @@ func _feed(s: String, who: int) -> void:
 	if hud.feed.get_child_count() > 9:
 		hud.feed.get_child(0).queue_free()
 func _refresh_battle() -> void:
-	hud.clock.text = Look.clock(Defs.BATTLE_TIME - sim.t)
+	var news: bool = hud.get("told", -1.0) != sim.t # the numbers only change when the battle moves on
+	hud.told = sim.t
+	if news:
+		hud.clock.text = Look.clock(Defs.BATTLE_TIME - sim.t)
 	for s in 2:
-		var men := 0
-		for u: BattleSim.Unit in sim.by_side[s]:
-			if u.alive:
-				men += 1
-		hud["tally%d" % s].text = "%d standing, %d points" % [men, sim.score(s)]
+		if news:
+			var men := 0
+			for u: BattleSim.Unit in sim.by_side[s]:
+				if u.alive:
+					men += 1
+			hud["tally%d" % s].text = "%d standing, %d points" % [men, sim.score(s)]
 		if hud.has("powers%d" % s):
 			hud["favor%d" % s].value = sim.favor[s]
 			for b: Array in hud["powers%d" % s]:

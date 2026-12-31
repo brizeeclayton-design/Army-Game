@@ -36,9 +36,17 @@ var trees: Array[Dictionary] = []
 var rocks: Array[Dictionary] = []
 var old_stamps: Array[Vector2] = []
 var dirty := true
+## Which squares of the board changed since it was last drawn. Only the table view reads this.
+const TILE := 16
+const TX := (NX + TILE - 1) / TILE
+const TZ := (NZ + TILE - 1) / TILE
+var tiles := PackedByteArray()
+var dug := PackedByteArray()         ## squares that hold any trench
 var rng := RandomNumberGenerator.new()
 
 func _init(s: int) -> void:
+	tiles.resize(TX * TZ)
+	dug.resize(TX * TZ)
 	for k in 40:
 		_generate(s + k * 7919)
 		if _playable():
@@ -238,11 +246,16 @@ func can_dig(p: Vector2) -> bool:
 
 func set_stamps(list: Array) -> void:
 	trench.fill(0.0)
+	for i in tiles.size():
+		if dug[i]:
+			tiles[i] = 1
+	dug.fill(0)
 	for p: Vector2 in list:
 		stamp(p)
 	dirty = true
 
 func stamp(p: Vector2) -> void:
+	_touch(dug, p, 1.15)
 	_disc(p, 1.15, func(k: int, d: float, _q: Vector2) -> void:
 		var v := 1.0 - smoothstep(.6, .98, d)
 		if v > trench[k]:
@@ -270,7 +283,13 @@ func add_crater(p: Vector2, r: float, burnt := true) -> void:
 				cell_ground[z * CW + x] = ground(cell_pos(z * CW + x))
 	dirty = true
 
+func _touch(a: PackedByteArray, p: Vector2, r: float) -> void:
+	for j in range(clampi(floori(((p.y - r + CD * .5) * RES) / TILE), 0, TZ - 1), clampi(floori(((p.y + r + CD * .5) * RES) / TILE), 0, TZ - 1) + 1):
+		for i in range(clampi(floori(((p.x - r + CW * .5) * RES) / TILE), 0, TX - 1), clampi(floori(((p.x + r + CW * .5) * RES) / TILE), 0, TX - 1) + 1):
+			a[j * TX + i] = 1
+
 func _disc(p: Vector2, r: float, f: Callable) -> void:
+	_touch(tiles, p, r)
 	var cx := (p.x + CW * .5) * RES
 	var cz := (p.y + CD * .5) * RES
 	var rr := r * RES

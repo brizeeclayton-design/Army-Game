@@ -192,6 +192,9 @@ func build() -> ArrayMesh:
 	for i in c.size():
 		c[i] = Color(c[i].r * .5, c[i].g * .5, c[i].b * .5, c[i].a)
 	arr[Mesh.ARRAY_COLOR] = c
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return m
+	# share identical corners between triangles: same picture, less than half the work for the graphics card
+	var st := SurfaceTool.new()
+	st.create_from_arrays(arr)
+	st.index()
+	st.optimize_indices_for_cache()
+	return st.commit()

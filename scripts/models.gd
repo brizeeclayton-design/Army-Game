@@ -7,13 +7,29 @@ const STEEL := Color("6c7075")
 const WOOD := Color("7a5b3a")
 const BAG := Color("a08d63")
 
+## Every model, built ahead of time by tools/bake_models.gd, because building them takes seconds in a browser.
+const READY := "res://assets/models.res"
+static var loaded := false
+
 static func get_mesh(type: String) -> ArrayMesh:
+	if not loaded:
+		loaded = true
+		if ResourceLoader.exists(READY):
+			var r := load(READY)
+			if not OS.has_feature("editor") or r.get_meta("recipe", "") == recipe(): # ignored once models.gd or kit.gd changes
+				cache = r.get_meta("meshes").duplicate()
 	if not cache.has(type):
-		var k := Kit.new()
-		var f := Callable(Models, "_" + type)
-		f.call(k)
-		cache[type] = k.build()
+		cache[type] = make(type)
 	return cache[type]
+static func make(type: String) -> ArrayMesh:
+	var k := Kit.new()
+	Callable(Models, "_" + type).call(k)
+	return k.build()
+static func recipe() -> String:
+	var s := ""
+	for f in ["models", "kit"]:
+		s += FileAccess.get_file_as_string("res://scripts/%s.gd" % f).replace("\r", "")
+	return s.md5_text()
 
 ## A soldier. pose: stand, run, kneel. hr / hl: hand positions. hat: brodie, stahl, cap, hood, none
 static func _man(k: Kit, pose := "stand", hr := Vector3(.12, 1.12, .3), hl := Vector3(-.1, 1.2, .55), hat := "helmet", pack := true) -> void:

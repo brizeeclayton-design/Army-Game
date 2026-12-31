@@ -21,7 +21,9 @@ class P:
 
 const CAP := [900, 240, 420, 200]
 var map: BattleMap
-var parts: Array = [[], [], [], []]
+var parts: Array = [[], [], [], []]  ## live particles first, then spent ones waiting to be used again
+var live := [0, 0, 0, 0]
+var sight: Array[Plane] = []         ## edges of the picture, widened so off-screen smoke still casts its shadow
 var multi: Array[MultiMesh] = []
 var lamps: Array[OmniLight3D] = []
 var lamp_i := 0
@@ -73,10 +75,21 @@ func _ready() -> void:
 		lamps.append(l)
 
 func clear() -> void:
-	for a: Array in parts:
-		a.clear()
+	live.fill(0)
 func add(kind: int, p: Vector3, v: Vector3, life: float, s0: float, s1: float, col: Color) -> P:
-	var q := P.new()
+	var a: Array = parts[kind]
+	var n: int = live[kind]
+	var q: P
+	if n >= CAP[kind]: # full: the oldest makes way
+		q = a.pop_front()
+		a.insert(n - 1, q)
+	else:
+		if n < a.size():
+			q = a[n]
+		else:
+			q = P.new()
+			a.append(q)
+		live[kind] = n + 1
 	q.kind = kind
 	q.p = p
 	q.v = v
@@ -86,9 +99,12 @@ func add(kind: int, p: Vector3, v: Vector3, life: float, s0: float, s1: float, c
 	q.col = col
 	q.rot = randf() * TAU
 	q.seed_ = randf()
-	if parts[kind].size() >= CAP[kind]:
-		parts[kind].pop_front()
-	parts[kind].append(q)
+	q.t = 0.0
+	q.heat = 0.0
+	q.drag = 1.0
+	q.grav = 0.0
+	q.star = 0.0
+	q.b = Basis.IDENTITY
 	return q
 func lamp(p: Vector3, e: float) -> void:
 	var l := lamps[lamp_i % 4]
@@ -164,7 +180,8 @@ func step(dt: float) -> void:
 		var a: Array = parts[kind]
 		var m := multi[kind]
 		var w := 0
-		for i in a.size():
+		var shown := 0
+		for i: int in live[kind]:
 			var q: P = a[i]
 			q.t += dt
 			if q.t >= q.life:
@@ -172,6 +189,10 @@ func step(dt: float) -> void:
 			q.v *= exp(-q.drag * dt) if kind == 0 else 1.0
 			q.v.y -= q.grav * dt
 			q.p += q.v * dt
+			if w != i: # keeps the living in order, because smoke is drawn oldest first
+				a[i] = a[w]
+				a[w] = q
+			w += 1
 			var f := q.t / q.life
 			var s := 1.0
 			var b := q.b
@@ -192,13 +213,24 @@ func step(dt: float) -> void:
 						else:
 							q.rot += dt * 9.0 * (q.seed_ + .3)
 					b = Basis(Vector3(q.seed_, 1, .5).normalized(), q.rot).scaled(Vector3.ONE * q.s0 * (1.0 if f < .8 else (1.0 - f) * 5.0))
-			m.set_instance_transform(w, Transform3D(b, q.p))
+			var hid := false
+			for e in sight:
+				if e.distance_to(q.p) > 14.0:
+					hid = true
+					break
+			if hid:
+				continue
+			m.set_instance_transform(shown, Transform3D(b, q.p))
 			var c := q.col
 			if kind == 1:
 				c.a = 1.0 - f
-			m.set_instance_color(w, c)
-			m.set_instance_custom_data(w, Color(q.star if kind == 1 else q.heat, q.seed_, 0))
-			a[w] = q
-			w += 1
-		a.resize(w)
-		m.visible_instance_count = w
+			m.set_instance_color(shown, c)
+			m.set_instance_custom_data(shown, Color(q.star if kind == 1 else q.heat, q.seed_, 0))
+			shown += 1
+		live[kind] = w
+		m.visible_instance_count = shown
+
+## Draws one speck of everything, so the browser prepares each effect while loading and not at the first shot.
+func warm_up() -> void:
+	for kind in 4:
+		add(kind, Vector3.ZERO, Vector3.ZERO, .2, .001, .001, Color(0, 0, 0, 0)).b = Basis.from_scale(Vector3.ONE * .001)

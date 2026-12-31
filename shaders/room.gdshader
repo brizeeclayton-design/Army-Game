@@ -9,7 +9,7 @@ uniform float ember = 0.0;
 varying vec3 wp; varying vec3 wn;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-void vertex() { wp = VERTEX * mat3(vec3(length(MODEL_MATRIX[0].xyz), 0, 0), vec3(0, length(MODEL_MATRIX[1].xyz), 0), vec3(0, 0, length(MODEL_MATRIX[2].xyz))); wn = NORMAL; }
+void vertex() { wp = CUSTOM0.xyz; wn = CUSTOM1.xyz; } // where this spot is on its own piece of furniture; see Room.join
 void fragment() {
 	vec3 a = abs(wn); vec2 p = a.y > a.x && a.y > a.z ? wp.xz : (a.x > a.z ? wp.zy : wp.xy); p *= scale; vec3 c = tint; float r = gloss;
 	if (kind == 0) { float row = floor(p.y / 7.0), x = p.x + h(vec2(row, 3.0)) * 40.0, col = floor(x / 46.0); float g = n2(vec2(x * .12 + row * 9.0, p.y * 2.4)) * .6 + n2(vec2(x * .5, p.y * 9.0)) * .4;

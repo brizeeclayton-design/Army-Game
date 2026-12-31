@@ -35,6 +35,13 @@ class Piece:
 	var dashed := false
 	var tint := 1.0
 	var smoke := 0.0
+	# the ground under the piece, looked up again only when the piece or the ground moves
+	var gx := INF
+	var gz := INF
+	var grev := -1
+	var gh := 0.0
+	var gn := Vector3.UP
+	var gt := Vector3.UP
 
 var map: BattleMap
 var sim: BattleSim
@@ -49,11 +56,16 @@ var tuft_mat: ShaderMaterial
 var water_mat: ShaderMaterial
 var hmap: ImageTexture
 var hdata := PackedFloat32Array()
+var hbytes := PackedByteArray()      ## the same board as the graphics card holds it
+var rev := 0                         ## goes up whenever the ground changes shape
+var shown_props := {}
+var prop_nodes := {}
 var multis := {}
 var decals: MultiMesh
 var props: Node3D
 var ponds: Node3D
-var tufts: MultiMesh
+var tufts: Array[MultiMesh] = []
+const PATCH := Vector2i(3, 2)        ## the board is drawn in this many patches, so the ones out of view are skipped
 var stage: Dictionary = {}           ## which army's plan is on show during setup
 var dots: Array[Dictionary] = []     ## extra marks: {p, r, col, kind}
 var speed := 1.0
@@ -72,11 +84,7 @@ func _ready() -> void:
 	var tex := _detail()
 	terrain.set_shader_parameter("detail", tex)
 	water_mat.set_shader_parameter("detail", tex)
-	var n := MeshInstance3D.new()
-	n.mesh = _board_mesh()
-	n.material_override = terrain
-	n.custom_aabb = AABB(Vector3(-37, -4, -23), Vector3(74, 18, 46))
-	add_child(n)
+	_board()
 	fx = Fx.new()
 	add_child(fx)
 	props = Node3D.new()
@@ -105,11 +113,18 @@ func _ready() -> void:
 		blade.add_vertex(o - s)
 		blade.add_vertex(o + s)
 		blade.add_vertex(o * 2.4 + Vector3(0, .3, 0))
-	tufts = MultiMesh.new()
-	tufts.transform_format = MultiMesh.TRANSFORM_3D
-	tufts.use_custom_data = true
-	tufts.mesh = blade.commit()
-	_multi_node(tufts, tuft_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	blade.index()
+	var tuft := blade.commit()
+	for i in PATCH.x * PATCH.y:
+		var m := MultiMesh.new()
+		m.transform_format = MultiMesh.TRANSFORM_3D
+		m.use_custom_data = true
+		m.mesh = tuft
+		var n := _multi_node(m, tuft_mat)
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var s := Vector2(72.0 / PATCH.x, 44.0 / PATCH.y)
+		n.custom_aabb = AABB(Vector3(-36.5 + i % PATCH.x * s.x, -4, -22.5 + i / PATCH.x * s.y), Vector3(s.x + 1, 18, s.y + 1))
+		tufts.append(m)
 
 func _multi_node(m: MultiMesh, mat: Material, parent: Node = self) -> MultiMeshInstance3D:
 	var n := MultiMeshInstance3D.new()
@@ -137,18 +152,43 @@ func _detail() -> ImageTexture: # three seamless noises packed into one texture
 	im.generate_mipmaps()
 	return ImageTexture.create_from_image(im)
 
-func _board_mesh() -> ArrayMesh:
+func _board() -> void:
+	var w := (BattleMap.NX - 1) / PATCH.x
+	var d := (BattleMap.NZ - 1) / PATCH.y
+	for z in PATCH.y:
+		for x in PATCH.x:
+			var v := PackedVector3Array()
+			var ix := PackedInt32Array()
+			for j in d + 1:
+				for i in w + 1:
+					v.append(Vector3(float(x * w + i) / BattleMap.RES - 36.0, 0, float(z * d + j) / BattleMap.RES - 22.0))
+			for j in d:
+				for i in w:
+					var k := j * (w + 1) + i
+					ix.append_array([k, k + 1, k + w + 1, k + 1, k + w + 2, k + w + 1])
+			_board_part(v, ix, AABB(v[0] - Vector3(1, 4, 1), v[-1] - v[0] + Vector3(2, 18, 2)))
+	_board_edge()
+func _board_part(v: PackedVector3Array, ix: PackedInt32Array, box: AABB) -> void:
+	var nn := PackedVector3Array()
+	nn.resize(v.size())
+	nn.fill(Vector3.UP)
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = nn
+	a[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	var n := MeshInstance3D.new()
+	n.mesh = m
+	n.material_override = terrain
+	n.custom_aabb = box
+	add_child(n)
+func _board_edge() -> void:
 	var nx := BattleMap.NX
 	var nz := BattleMap.NZ
 	var v := PackedVector3Array()
 	var ix := PackedInt32Array()
-	for j in nz:
-		for i in nx:
-			v.append(Vector3(float(i) / BattleMap.RES - 36.0, 0, float(j) / BattleMap.RES - 22.0))
-	for j in nz - 1:
-		for i in nx - 1:
-			var k := j * nx + i
-			ix.append_array([k, k + 1, k + nx, k + 1, k + nx + 1, k + nx])
 	var ring: Array[Vector2] = []
 	for i in nx:
 		ring.append(Vector2(float(i) / BattleMap.RES - 36.0, 22))
@@ -165,17 +205,7 @@ func _board_mesh() -> ArrayMesh:
 	for i in ring.size() - 1:
 		var k := s0 + i * 2
 		ix.append_array([k, k + 2, k + 1, k + 2, k + 3, k + 1])
-	var nn := PackedVector3Array()
-	nn.resize(v.size())
-	nn.fill(Vector3.UP)
-	var a := []
-	a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = v
-	a[Mesh.ARRAY_NORMAL] = nn
-	a[Mesh.ARRAY_INDEX] = ix
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	return m
+	_board_part(v, ix, AABB(Vector3(-37, -4, -23), Vector3(74, 18, 46)))
 
 func set_map(m: BattleMap) -> void:
 	map = m
@@ -183,6 +213,7 @@ func set_map(m: BattleMap) -> void:
 	hdata.resize(BattleMap.NX * BattleMap.NZ * 4)
 	clear_pieces()
 	fx.clear()
+	hbytes.clear()
 	upload()
 	for mat: ShaderMaterial in [terrain, tuft_mat, water_mat]:
 		mat.set_shader_parameter("hmap", hmap)
@@ -208,16 +239,34 @@ func set_map(m: BattleMap) -> void:
 		ponds.add_child(n)
 	var r := RandomNumberGenerator.new()
 	r.seed = 4
-	tufts.instance_count = 0
-	tufts.instance_count = 7000
-	for i in 7000:
-		var s := r.randf_range(.55, 1.25)
-		tufts.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * s), Vector3(r.randf_range(-35.8, 35.8), 0, r.randf_range(-21.8, 21.8))))
-		tufts.set_instance_custom_data(i, Color(r.randf(), 0, 0))
+	if tufts[0].instance_count == 0: # the same 7,000 tufts serve every map
+		var spots: Array[Array] = []
+		for i in tufts.size():
+			spots.append([])
+		for i in 7000:
+			var s := r.randf_range(.55, 1.25)
+			var x := Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * s), Vector3(r.randf_range(-35.8, 35.8), 0, r.randf_range(-21.8, 21.8)))
+			spots[_patch(x.origin)].append([x, Color(r.randf(), 0, 0)])
+		for k in tufts.size():
+			tufts[k].instance_count = spots[k].size()
+			for i in spots[k].size():
+				tufts[k].set_instance_transform(i, spots[k][i][0])
+				tufts[k].set_instance_custom_data(i, spots[k][i][1])
 	rebuild_props()
+func _patch(p: Vector3) -> int:
+	return clampi(int((p.z + 22.0) * PATCH.y / 44.0), 0, PATCH.y - 1) * PATCH.x + clampi(int((p.x + 36.0) * PATCH.x / 72.0), 0, PATCH.x - 1)
 
 func upload() -> void:
 	map.dirty = false
+	rev += 1
+	if hbytes.size() > 0: # only the squares that changed: a crater touches a few hundred points out of 51,000
+		for t in map.tiles.size():
+			if map.tiles[t]:
+				_upload_tile(t % BattleMap.TX * BattleMap.TILE, t / BattleMap.TX * BattleMap.TILE)
+		map.tiles.fill(0)
+		hmap.update(Image.create_from_data(BattleMap.NX, BattleMap.NZ, false, Image.FORMAT_RGBAH, hbytes))
+		return
+	map.tiles.fill(0)
 	var k := 0
 	for i in BattleMap.NX * BattleMap.NZ:
 		var t := map.trench[i]
@@ -228,20 +277,29 @@ func upload() -> void:
 		k += 4
 	var im := Image.create_from_data(BattleMap.NX, BattleMap.NZ, false, Image.FORMAT_RGBAF, hdata.to_byte_array())
 	im.convert(Image.FORMAT_RGBAH)
+	hbytes = im.get_data()
 	if hmap:
 		hmap.update(im)
 	else:
 		hmap = ImageTexture.create_from_image(im)
+
+func _upload_tile(x: int, z: int) -> void:
+	for j in range(z, mini(z + BattleMap.TILE, BattleMap.NZ)):
+		for i in range(j * BattleMap.NX + x, j * BattleMap.NX + mini(x + BattleMap.TILE, BattleMap.NX)):
+			var t := map.trench[i]
+			var k := i * 8
+			hbytes.encode_half(k, map.base[i] - map.crater[i] - t * BattleMap.TRENCH_DEPTH)
+			hbytes.encode_half(k + 2, t)
+			hbytes.encode_half(k + 4, map.scorch[i])
+			hbytes.encode_half(k + 6, map.rock[i])
 
 func at(p: Vector2, up := 0.0) -> Vector3:
 	return Vector3(p.x, map.height(p) + up, p.y)
 
 ## Trees, rocks, wire, sandbags, traps and tunnel mouths. Rebuilt only when one of them changes.
 func rebuild_props(army: Army = null, both: BattleSim = null) -> void:
-	for c in props.get_children():
-		c.queue_free()
 	var list := {}
-	var put := func(type: String, x: Transform3D, c := Color.WHITE) -> void: list.get_or_add(type, []).append([x, c])
+	var put := func(type: String, x: Transform3D, c := Color.WHITE) -> void: list.get_or_add(type + str(_patch(x.origin)) if type == "tree" or type == "oak" else type, []).append([x, c])
 	for t in map.trees:
 		var c: Color = map.biome.leaf[t.leaf]
 		c = c.lightened(.12)
@@ -268,12 +326,18 @@ func rebuild_props(army: Army = null, both: BattleSim = null) -> void:
 		var d: Vector2 = k.b - k.a
 		put.call("hatch", _lie(k.a, atan2(d.x, d.y)))
 		put.call("hatch", _lie(k.b, atan2(-d.x, -d.y)))
+	for type: String in prop_nodes.keys():
+		if not list.has(type) or list[type] != shown_props[type]:
+			prop_nodes[type].queue_free()
+			prop_nodes.erase(type)
 	for type: String in list:
+		if prop_nodes.has(type): # nothing of this kind changed
+			continue
 		var m := MultiMesh.new()
 		m.transform_format = MultiMesh.TRANSFORM_3D
 		m.use_colors = true
 		m.use_custom_data = true
-		m.mesh = Models.get_mesh(type)
+		m.mesh = Models.get_mesh(type.rstrip("0123456789"))
 		m.instance_count = list[type].size()
 		for i in m.instance_count:
 			m.set_instance_transform(i, list[type][i][0])
@@ -281,7 +345,11 @@ func rebuild_props(army: Army = null, both: BattleSim = null) -> void:
 			var c: Color = list[type][i][1].srgb_to_linear()
 			c.a = 0.0
 			m.set_instance_custom_data(i, c)
-		_multi_node(m, plastic, props)
+		var n := _multi_node(m, plastic, props)
+		if type.right(1).is_valid_int():
+			n.custom_aabb = m.get_aabb()
+		prop_nodes[type] = n
+	shown_props = list
 
 func _lie(p: Vector2, a: float) -> Transform3D: # rests flat on the slope
 	var n := normal(p)
@@ -593,6 +661,7 @@ func step(dt: float) -> void: ## dt already includes the battle speed
 	for q in pieces:
 		for i in n:
 			_move_piece(q, h / n)
+	fx.sight = _sight()
 	fx.step(dt)
 	_draw(dt)
 
@@ -688,7 +757,29 @@ func _move_piece(q: Piece, dt: float) -> void:
 	if q.lift_goal > 0.0:
 		q.vp += (clampf(-q.v.z * .05, -.4, .4) - q.pitch) * dt * 90.0
 		q.vr += (clampf(-q.v.x * .05, -.4, .4) - q.roll) * dt * 90.0 # swings under the hand
-	q.up = q.up.lerp(_tilt(Vector2(q.p.x, q.p.z), q.r), minf(1.0, dt * 8.0)).normalized()
+	_look_down(q)
+	q.up = q.up.lerp(q.gt, minf(1.0, dt * 8.0)).normalized()
+
+func _look_down(q: Piece) -> void:
+	if q.gx == q.p.x and q.gz == q.p.z and q.grev == rev:
+		return
+	q.gx = q.p.x
+	q.gz = q.p.z
+	q.grev = rev
+	var p := Vector2(q.p.x, q.p.z)
+	q.gh = map.height(p) if absf(p.x) < 36 and absf(p.y) < 22 else -2.9
+	q.gn = normal(p)
+	q.gt = Vector3.UP if map.in_trench(p) and q.r < 1.0 else Vector3.UP.lerp(q.gn, .65).normalized()
+
+## The edges of the picture. The camera eases, so allow for how far it still has to travel.
+func _sight() -> Array[Plane]:
+	var out: Array[Plane] = []
+	if rig and rig.cam and rig.cam.is_inside_tree():
+		var slack := rig.focus.distance_to(rig._f) + absf(rig.dist - rig._d) + (absf(rig.yaw - rig._y) + absf(deg_to_rad(rig.pitch - rig._p))) * rig._d + absf(rig.dock - rig._dock) * .1 + rig.shake * 2.0
+		var f := rig.cam.get_frustum()
+		for i in range(2, 6): # left, top, right, bottom
+			out.append(Plane(f[i].normal, f[i].d + slack))
+	return out
 
 func _multi(type: String) -> MultiMesh:
 	if not multis.has(type):
@@ -711,6 +802,17 @@ func _draw(dt: float) -> void:
 	for q in pieces:
 		if q.hide:
 			continue
+		if q.smoke > 0.0:
+			q.smoke -= dt
+			if randf() < dt * (5.0 if q.fall else 2.5):
+				fx.puff(q.p + Vector3(0, 1.3, 0), .7 if q.fall else .25, Color(.13, .12, .11) if q.fall else Color(.4, .38, .35), 1, 1.5, 2.2)
+		var off := false # out of the picture, with room for its shadow
+		for e in fx.sight:
+			if e.distance_to(q.p) > 12.0:
+				off = true
+				break
+		if off:
+			continue
 		var m := _multi(q.type)
 		var i: int = count.get(q.type, 0)
 		if i >= 160:
@@ -728,15 +830,16 @@ func _draw(dt: float) -> void:
 			c = c.lerp(Color(.75, .8, .9), .55)
 		c.a = q.burnt
 		m.set_instance_custom_data(i, c)
-		if q.smoke > 0.0:
-			q.smoke -= dt
-			if randf() < dt * (5.0 if q.fall else 2.5):
-				fx.puff(q.p + Vector3(0, 1.3, 0), .7 if q.fall else .25, Color(.13, .12, .11) if q.fall else Color(.4, .38, .35), 1, 1.5, 2.2)
-		var g := map.height(Vector2(p.x, p.z)) if absf(p.x) < 36 and absf(p.z) < 22 else -2.9
+		var g: float
+		if q.back > .001 and not q.fall: # sliding back from its own shot
+			g = map.height(Vector2(p.x, p.z)) if absf(p.x) < 36 and absf(p.z) < 22 else -2.9
+		else:
+			_look_down(q)
+			g = q.gh
 		var hgt := clampf(p.y - g, 0, 6)
 		if d < 1390:
 			var r := q.r * (1.32 + hgt * .16)
-			d = _mark(d, Vector3(p.x, g + .035, p.z), q.up if q.fall == 0 else normal(Vector2(p.x, p.z)), r, Color(0, 0, 0, (1.0 - hgt * .13) * (.8 if q.fall else 1.0)), 0.0)
+			d = _mark(d, Vector3(p.x, g + .035, p.z), q.up if q.fall == 0 else q.gn, r, Color(0, 0, 0, (1.0 - hgt * .13) * (.8 if q.fall else 1.0)), 0.0)
 			if q.ring.a > 0.0 and not q.fall:
 				d = _mark(d, Vector3(p.x, g + .06, p.z), q.up, q.r * 1.5, q.ring, 3.0 if q.dashed else 1.0)
 	if sim:

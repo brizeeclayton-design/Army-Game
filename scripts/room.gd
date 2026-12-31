@@ -5,6 +5,7 @@ extends Node3D
 const FLOOR := -34.0
 const TOP := -2.9          ## table surface
 var fire: OmniLight3D
+var glue := {}             ## furniture waiting to be joined into one mesh per material
 var shader: Shader = preload("res://shaders/room.gdshader")
 
 func mat(kind: int, a: String, b: String, gloss := .5, scale_ := 1.0) -> ShaderMaterial:
@@ -18,7 +19,9 @@ func mat(kind: int, a: String, b: String, gloss := .5, scale_ := 1.0) -> ShaderM
 	return m
 func plain(c: String, rough := .5, metal := 0.0, glow := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(c)
+	m.set_meta("tone", Color(c)) # painted into the vertices by join()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
 	m.roughness = rough
 	m.metallic = metal
 	if glow > 0.0:
@@ -26,15 +29,58 @@ func plain(c: String, rough := .5, metal := 0.0, glow := 0.0) -> StandardMateria
 		m.emission = Color(c)
 		m.emission_energy_multiplier = glow
 	return m
-func put(mesh: Mesh, m: Material, at: Vector3, rot := Vector3.ZERO, sc := Vector3.ONE) -> MeshInstance3D:
-	var n := MeshInstance3D.new()
-	n.mesh = mesh
-	n.material_override = m
-	n.position = at
-	n.rotation_degrees = rot
-	n.scale = sc
-	add_child(n)
-	return n
+func put(mesh: Mesh, m: Material, at: Vector3, rot := Vector3.ZERO, sc := Vector3.ONE) -> void:
+	# plain materials that differ only in colour share a mesh, with the colour in its vertices
+	var p := m as StandardMaterial3D
+	var key: Variant = m if not p or p.emission_enabled else [p.roughness, p.metallic]
+	glue.get_or_add(key, []).append([mesh, m, Transform3D(Basis.from_euler(rot * PI / 180.0) * Basis.from_scale(sc), at), sc, m.get_meta("tone", Color.WHITE)])
+## Joins what has been put down since the last call, so a whole corner of the room takes a handful of draw calls.
+func join() -> void:
+	for key: Variant in glue:
+		var v := PackedVector3Array()
+		var n := PackedVector3Array()
+		var c := PackedColorArray()
+		var ix := PackedInt32Array()
+		var flat := PackedFloat32Array() # each part's own position and normal, which place its wood grain
+		var face := PackedFloat32Array()
+		var first: Material = glue[key][0][1]
+		for g: Array in glue[key]:
+			var a: Array = g[0].surface_get_arrays(0)
+			var x: Transform3D = g[2]
+			var nb := x.basis.inverse().transposed()
+			var from := v.size()
+			var av: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var an: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+			var ai: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			var tone: Color = g[4]
+			v.append_array(x * av)
+			for i in av.size():
+				n.append((nb * an[i]).normalized())
+				c.append(tone)
+				var q: Vector3 = av[i] * g[3]
+				flat.append_array([q.x, q.y, q.z])
+				face.append_array([an[i].x, an[i].y, an[i].z])
+			for i in ai:
+				ix.append(from + i)
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		arr[Mesh.ARRAY_NORMAL] = n
+		arr[Mesh.ARRAY_INDEX] = ix
+		var kind := 0
+		if first is StandardMaterial3D:
+			arr[Mesh.ARRAY_COLOR] = c
+		else:
+			arr[Mesh.ARRAY_CUSTOM0] = flat
+			arr[Mesh.ARRAY_CUSTOM1] = face
+			kind = Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, kind)
+		var o := MeshInstance3D.new()
+		o.mesh = m
+		o.material_override = first
+		add_child(o)
+	glue.clear()
 ## Box with softened edges.
 func soft(size: Vector3, r: float) -> Mesh:
 	var h := size * .5 - Vector3.ONE * r
@@ -53,18 +99,18 @@ func soft(size: Vector3, r: float) -> Mesh:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	return m
-func box(size: Vector3, m: Material, at: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
+func box(size: Vector3, m: Material, at: Vector3, rot := Vector3.ZERO) -> void:
 	var b := BoxMesh.new()
 	b.size = size
-	return put(b, m, at, rot)
-func cyl(r1: float, r2: float, h: float, m: Material, at: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
+	put(b, m, at, rot)
+func cyl(r1: float, r2: float, h: float, m: Material, at: Vector3, rot := Vector3.ZERO) -> void:
 	var c := CylinderMesh.new()
 	c.top_radius = r2
 	c.bottom_radius = r1
 	c.height = h
 	c.radial_segments = 28
 	c.rings = 1
-	return put(c, m, at, rot)
+	put(c, m, at, rot)
 
 func _ready() -> void:
 	var oak := mat(0, "7b4c2a", "57331b", .38)
@@ -88,10 +134,14 @@ func _ready() -> void:
 		box(Vector3(76, 1.7, 1.6), dark, Vector3(0, TOP + .85, z * 23.0))
 	for x: float in [-1, 1]:
 		box(Vector3(1.6, 1.7, 47.6), dark, Vector3(x * 37.0, TOP + .85, 0))
+	join()
 	_fireplace(brass)
+	join()
 	_couch(cloth, dark)
 	_tables(oak, dark, brass)
+	join()
 	_clutter(brass)
+	join()
 
 func _fireplace(brass: Material) -> void:
 	var brick := mat(1, "7c3a27", "55271b")
