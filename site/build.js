@@ -51,8 +51,8 @@ const DESC = "Buy a plastic army, dig trenches, send out scouts and watch the ba
 
 const video = has("how-to-play.mp4") ? `
 <section class="watch" id="video">
-<h2>Learn it in ${fs.existsSync(path.join(__dirname, "video.json")) ? JSON.parse(fs.readFileSync(path.join(__dirname, "video.json"))).words : "a few minutes"}</h2>
-<p class="lead">One round from start to finish, recorded in the real game. There's no voice, so read the captions.</p>
+<div class="intro"><h2>Learn it in ${fs.existsSync(path.join(__dirname, "video.json")) ? JSON.parse(fs.readFileSync(path.join(__dirname, "video.json"))).words : "a few minutes"}</h2>
+<p class="lead">One round from start to finish, recorded in the real game. There's no voice, so read the captions.</p></div>
 <video controls preload="none" playsinline poster="img/how-to-play.webp" width="1280" height="720"><source src="how-to-play.mp4" type="video/mp4">Your browser can't play this video. <a href="how-to-play.mp4">Download it</a> instead.</video>
 </section>` : "";
 
@@ -91,7 +91,7 @@ if (location.hostname === "trench-line-game.onrender.com") location.replace("${B
 <body>
 <header class="hero">
 <video id="film" muted loop playsinline preload="metadata" poster="img/room.webp" aria-hidden="true" tabindex="-1"><source src="battle.mp4" type="video/mp4"></video>
-<div class="bar"><button class="hold" id="hold" type="button" hidden>Pause video</button><nav aria-label="Main"><a href="#round">How to play</a><a href="#units">Units</a><a href="#friend">Play a friend</a></nav></div>
+<div class="bar"><button class="hold" id="hold" type="button" hidden>Pause video</button><nav aria-label="Main">${video ? '<a href="#video">Video</a>' : ""}<a href="#round">How to play</a><a href="#units">Units</a><a href="#friend">Play a friend</a></nav></div>
 <div class="pitch">
 <h1>${NAME}</h1>
 <div class="say"><p>Two plastic armies, one table, three minutes to win it. A free WW1 strategy game you play in your browser.</p>
