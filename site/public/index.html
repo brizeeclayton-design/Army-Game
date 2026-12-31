@@ -3,34 +3,36 @@
 <head>
 <meta charset="utf-8">
 <script>
+// The site used to live at another address.
+if (location.hostname === "trench-line-game.onrender.com") location.replace("https://plastic-trenches.onrender.com" + location.pathname + location.search + location.hash);
 // Old or shared invite links that land here go straight into the room.
 (function () { var r = new URLSearchParams(location.search).get("room"); if (r && /^[A-Za-z]{4}$/.test(r)) location.replace("https://trench-line.onrender.com/?room=" + r); }());
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Trench Line: free WW1 toy soldier strategy game in your browser</title>
+<title>Plastic Trenches: free WW1 toy soldier strategy game in your browser</title>
 <meta name="description" content="Buy a plastic army, dig trenches, send out scouts and watch the battle play out on a living room table. Free to play in your browser, alone or with a friend.">
-<link rel="canonical" href="https://trench-line-game.onrender.com/">
+<link rel="canonical" href="https://plastic-trenches.onrender.com/">
 <meta name="theme-color" content="#14170f">
 <link rel="icon" type="image/png" href="icon.png">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Trench Line">
-<meta property="og:title" content="Trench Line: free WW1 toy soldier strategy game in your browser">
+<meta property="og:site_name" content="Plastic Trenches">
+<meta property="og:title" content="Plastic Trenches: free WW1 toy soldier strategy game in your browser">
 <meta property="og:description" content="Buy a plastic army, dig trenches, send out scouts and watch the battle play out on a living room table. Free to play in your browser, alone or with a friend.">
-<meta property="og:url" content="https://trench-line-game.onrender.com/">
-<meta property="og:image" content="https://trench-line-game.onrender.com/img/share.jpg">
+<meta property="og:url" content="https://plastic-trenches.onrender.com/">
+<meta property="og:image" content="https://plastic-trenches.onrender.com/img/share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="SairaStencilOne-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
-<script type="application/ld+json">[{"@context":"https://schema.org","@type":"VideoGame","name":"Trench Line","url":"https://trench-line-game.onrender.com/","image":"https://trench-line-game.onrender.com/img/share.jpg","description":"Buy a plastic army, dig trenches, send out scouts and watch the battle play out on a living room table. Free to play in your browser, alone or with a friend.","genre":["Strategy","Tactical wargame"],"gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","playMode":["SinglePlayer","MultiPlayer"],"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":2},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"}}]</script>
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"VideoGame","name":"Plastic Trenches","url":"https://plastic-trenches.onrender.com/","image":"https://plastic-trenches.onrender.com/img/share.jpg","description":"Buy a plastic army, dig trenches, send out scouts and watch the battle play out on a living room table. Free to play in your browser, alone or with a friend.","genre":["Strategy","Tactical wargame"],"gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","playMode":["SinglePlayer","MultiPlayer"],"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":2},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"}}]</script>
 </head>
 <body>
 <header class="hero">
 <video id="film" muted loop playsinline preload="metadata" poster="img/room.webp" aria-hidden="true" tabindex="-1"><source src="battle.mp4" type="video/mp4"></video>
 <div class="bar"><button class="hold" id="hold" type="button" hidden>Pause video</button><nav aria-label="Main"><a href="#round">How to play</a><a href="#units">Units</a><a href="#friend">Play a friend</a></nav></div>
 <div class="pitch">
-<h1>Trench Line</h1>
+<h1>Plastic Trenches</h1>
 <div class="say"><p>Two plastic armies, one table, three minutes to win it. A free WW1 strategy game you play in your browser.</p>
 <div class="go"><a class="play" href="https://trench-line.onrender.com/" data-play>Play now</a><a class="quiet" href="#round">How to play</a></div>
 <p class="note" data-note aria-live="polite">No download and no account.</p>
@@ -245,7 +247,7 @@
 <p class="note phone">You'll need a computer with a mouse to play.</p>
 </section>
 </main>
-<footer><p>Trench Line is made with Godot. Fonts: Saira Stencil One and Barlow Semi Condensed, under the <a href="OFL-Saira.txt">SIL Open</a> <a href="OFL-Barlow.txt">Font License</a>.</p></footer>
+<footer><p>Plastic Trenches is made with Godot. Fonts: Saira Stencil One and Barlow Semi Condensed, under the <a href="OFL-Saira.txt">SIL Open</a> <a href="OFL-Barlow.txt">Font License</a>.</p></footer>
 <script src="site.js"></script>
 </body>
 </html>

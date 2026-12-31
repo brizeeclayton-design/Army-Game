@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://trench-line-game.onrender.com/sitemap.xml
+Sitemap: https://plastic-trenches.onrender.com/sitemap.xml

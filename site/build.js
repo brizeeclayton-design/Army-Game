@@ -1,7 +1,8 @@
 // Builds the website's page. Unit names, prices and descriptions are read from the game itself
 // (scripts/defs.gd), so after balancing the game just run: node site/build.js
 const fs = require("fs"), path = require("path");
-const BASE = "https://trench-line-game.onrender.com";
+const NAME = "Plastic Trenches";
+const BASE = "https://plastic-trenches.onrender.com";
 const GAME = "https://trench-line.onrender.com";
 const out = path.join(__dirname, "public");
 const defs = fs.readFileSync(path.join(__dirname, "../scripts/defs.gd"), "utf8");
@@ -45,7 +46,7 @@ const K = 16, X = (p) => p * K; // the diagram is to scale: 16 units to a pace
 const mortar = by.mortar, scout = by.scout, guard = by.guard, sniper = by.sniper;
 const fig = (id, x, y, h) => { const [w, hh] = size(`img/u-${id}.webp`), W = h * w / hh; return `<image href="img/u-${id}.webp" x="${(x - W / 2).toFixed(1)}" y="${(y - h + 8).toFixed(1)}" width="${W.toFixed(1)}" height="${h}"/>`; };
 const has = (f) => fs.existsSync(path.join(out, f));
-const TITLE = "Trench Line: free WW1 toy soldier strategy game in your browser";
+const TITLE = `${NAME}: free WW1 toy soldier strategy game in your browser`;
 const DESC = "Buy a plastic army, dig trenches, send out scouts and watch the battle play out on a living room table. Free to play in your browser, alone or with a friend.";
 
 const video = has("how-to-play.mp4") ? `
@@ -55,25 +56,31 @@ const video = has("how-to-play.mp4") ? `
 <video controls preload="none" playsinline poster="img/how-to-play.webp" width="1280" height="720"><source src="how-to-play.mp4" type="video/mp4">Your browser can't play this video. <a href="how-to-play.mp4">Download it</a> instead.</video>
 </section>` : "";
 
-const ld = [{ "@context": "https://schema.org", "@type": "VideoGame", name: "Trench Line", url: BASE + "/", image: BASE + "/img/share.jpg", description: DESC, genre: ["Strategy", "Tactical wargame"], gamePlatform: "Web browser", applicationCategory: "Game", operatingSystem: "Any", playMode: ["SinglePlayer", "MultiPlayer"], numberOfPlayers: { "@type": "QuantitativeValue", minValue: 1, maxValue: 2 }, offers: { "@type": "Offer", price: "0", priceCurrency: "USD", availability: "https://schema.org/InStock" } }];
-if (video) { const v = JSON.parse(fs.readFileSync(path.join(__dirname, "video.json"))); ld.push({ "@context": "https://schema.org", "@type": "VideoObject", name: "How to play Trench Line", description: "A full round of Trench Line explained with captions: hiring, digging, orders, scouts and the battle.", thumbnailUrl: BASE + "/img/how-to-play.webp", contentUrl: BASE + "/how-to-play.mp4", uploadDate: v.date, duration: v.duration }); }
+const ld = [{ "@context": "https://schema.org", "@type": "VideoGame", name: NAME, url: BASE + "/", image: BASE + "/img/share.jpg", description: DESC, genre: ["Strategy", "Tactical wargame"], gamePlatform: "Web browser", applicationCategory: "Game", operatingSystem: "Any", playMode: ["SinglePlayer", "MultiPlayer"], numberOfPlayers: { "@type": "QuantitativeValue", minValue: 1, maxValue: 2 }, offers: { "@type": "Offer", price: "0", priceCurrency: "USD", availability: "https://schema.org/InStock" } }];
+if (video) { const v = JSON.parse(fs.readFileSync(path.join(__dirname, "video.json"))); ld.push({ "@context": "https://schema.org", "@type": "VideoObject", name: `How to play ${NAME}`, description: `A full round of ${NAME} explained with captions: hiring, digging, orders, scouts and the battle.`, thumbnailUrl: BASE + "/img/how-to-play.webp", contentUrl: BASE + "/how-to-play.mp4", uploadDate: v.date, duration: v.duration }); }
+
+// Google Search Console checks for this code from time to time, so it has to stay.
+const GOOGLE = "";
+const verify = GOOGLE ? `<meta name="google-site-verification" content="${GOOGLE}">\n` : "";
 
 const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <script>
+// The site used to live at another address.
+if (location.hostname === "trench-line-game.onrender.com") location.replace("${BASE}" + location.pathname + location.search + location.hash);
 // Old or shared invite links that land here go straight into the room.
 (function () { var r = new URLSearchParams(location.search).get("room"); if (r && /^[A-Za-z]{4}$/.test(r)) location.replace("${GAME}/?room=" + r); }());
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${TITLE}</title>
 <meta name="description" content="${DESC}">
-<link rel="canonical" href="${BASE}/">
+${verify}<link rel="canonical" href="${BASE}/">
 <meta name="theme-color" content="#14170f">
 <link rel="icon" type="image/png" href="icon.png">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Trench Line">
+<meta property="og:site_name" content="${NAME}">
 <meta property="og:title" content="${TITLE}">
 <meta property="og:description" content="${DESC}">
 <meta property="og:url" content="${BASE}/">
@@ -90,7 +97,7 @@ const html = `<!DOCTYPE html>
 <video id="film" muted loop playsinline preload="metadata" poster="img/room.webp" aria-hidden="true" tabindex="-1"><source src="battle.mp4" type="video/mp4"></video>
 <div class="bar"><button class="hold" id="hold" type="button" hidden>Pause video</button><nav aria-label="Main"><a href="#round">How to play</a><a href="#units">Units</a><a href="#friend">Play a friend</a></nav></div>
 <div class="pitch">
-<h1>Trench Line</h1>
+<h1>${NAME}</h1>
 <div class="say"><p>Two plastic armies, one table, three minutes to win it. A free WW1 strategy game you play in your browser.</p>
 <div class="go"><a class="play" href="${GAME}/" data-play>Play now</a>${video ? '<a class="quiet" href="#video">Watch how to play</a>' : '<a class="quiet" href="#round">How to play</a>'}</div>
 <p class="note" data-note aria-live="polite">No download and no account.</p>
@@ -172,7 +179,7 @@ ${groups.map(([g, t]) => `<div class="group"><h3>${g}</h3><p>${t}</p></div>
 <p class="note phone">You'll need a computer with a mouse to play.</p>
 </section>
 </main>
-<footer><p>Trench Line is made with Godot. Fonts: Saira Stencil One and Barlow Semi Condensed, under the <a href="OFL-Saira.txt">SIL Open</a> <a href="OFL-Barlow.txt">Font License</a>.</p></footer>
+<footer><p>${NAME} is made with Godot. Fonts: Saira Stencil One and Barlow Semi Condensed, under the <a href="OFL-Saira.txt">SIL Open</a> <a href="OFL-Barlow.txt">Font License</a>.</p></footer>
 <script src="site.js"></script>
 </body>
 </html>
