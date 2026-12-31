@@ -11,6 +11,8 @@ const PORT = process.env.PORT || 10000;
 const PUBLIC = path.join(__dirname, "public");
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ"; // no I, L or O, which are easy to misread
 const GRACE_MS = Number(process.env.GRACE_MS || 90_000); // how long a dropped player may take to come back
+const REJOIN_MS = 5 * 60_000; // how long after a start players may bring back rooms from before it
+const STARTED = Date.now();
 const MAX_ROOMS = 200;
 const TYPES = {
 	".html": "text/html; charset=utf-8", ".js": "text/javascript", ".wasm": "application/wasm",
@@ -64,7 +66,9 @@ const server = http.createServer((req, res) => {
 
 // ---- rooms. Players send JSON text to the server and binary messages to each other.
 
-const rooms = new Map(); // code -> { code, seats: [{ token, ws, timer }, ...] }
+// A room is only a code, a key that both players hold, and who is connected. The match itself lives in
+// the two games, so after a restart (every new deploy is one) returning players can re-form their room.
+const rooms = new Map(); // code -> { code, key, seats: [{ ws, timer }, ...] }
 const wss = new WebSocketServer({ server, path: "/play", maxPayload: 512 * 1024 });
 
 const tell = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
@@ -102,25 +106,30 @@ function close(room, why, except) {
 const actions = {
 	create(ws) {
 		if (rooms.size >= MAX_ROOMS) return tell(ws, { t: "error", why: "full" });
-		const room = { code: newCode(), seats: [{ token: crypto.randomUUID() }] };
+		const room = { code: newCode(), key: crypto.randomUUID(), seats: [{}] };
 		rooms.set(room.code, room);
 		sit(ws, room, 0);
-		tell(ws, { t: "room", code: room.code, seat: 0, token: room.seats[0].token });
+		tell(ws, { t: "room", code: room.code, seat: 0, token: room.key });
 	},
 	join(ws, m) {
 		const room = rooms.get(String(m.code || "").toUpperCase());
 		if (!room) return tell(ws, { t: "error", why: "no_room" });
 		if (room.seats.length > 1) return tell(ws, { t: "error", why: "taken" });
-		room.seats.push({ token: crypto.randomUUID() });
+		room.seats.push({});
 		sit(ws, room, 1);
-		tell(ws, { t: "room", code: room.code, seat: 1, token: room.seats[1].token });
+		tell(ws, { t: "room", code: room.code, seat: 1, token: room.key });
 		for (const s of room.seats) tell(s.ws, { t: "paired" });
 	},
 	// A player whose connection dropped takes their seat again.
 	back(ws, m) {
-		const room = rooms.get(String(m.code || ""));
-		const seat = room ? room.seats.findIndex((s) => s.token === m.token) : -1;
-		if (seat < 0) return tell(ws, { t: "error", why: "gone" });
+		const code = String(m.code || ""), key = String(m.token || ""), seat = m.seat === 1 ? 1 : 0;
+		let room = rooms.get(code);
+		if (!room && Date.now() - STARTED < REJOIN_MS && rooms.size < MAX_ROOMS && /^[A-Z]{4}$/.test(code) && key.length === 36) {
+			room = { code, key, seats: m.paired ? [{}, {}] : [{}] };
+			rooms.set(code, room);
+			if (m.paired) room.seats[1 - seat].timer = setTimeout(() => close(room, "lost"), GRACE_MS);
+		}
+		if (!room || room.key !== key || !room.seats[seat]) return tell(ws, { t: "error", why: "gone" });
 		sit(ws, room, seat);
 		const other = room.seats[1 - seat];
 		const both = !!(other && other.ws);
@@ -177,6 +186,6 @@ setInterval(() => { // finds dead connections, and keeps quiet ones open through
 
 if (require.main === module) {
 	server.listen(PORT, "0.0.0.0", () => console.log(`Trench Line is on port ${PORT}, ${files.size} files ready`));
-	process.on("SIGTERM", () => { for (const r of [...rooms.values()]) close(r, "restart"); server.close(); setTimeout(() => process.exit(0), 500); });
+	process.on("SIGTERM", () => { for (const ws of wss.clients) ws.close(1012, "Restarting"); server.close(); setTimeout(() => process.exit(0), 500); });
 }
 module.exports = { server, rooms };

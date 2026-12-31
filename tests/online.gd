@@ -90,9 +90,8 @@ func _round(r: int) -> void:
 		g._set_speed(8.0)
 	await until(func() -> bool: return g.speed == 8.0, "shared speed")
 	await until(func() -> bool: return g.sim.t > 15.0, "15 seconds")
-	var was: float = g.sim.favor[g.link.me]
 	g.link.ask(["power", "smoke", 2.0 + g.link.me, 1.0])
-	await until(func() -> bool: return g.sim.favor[g.link.me] < was - 10.0 or g.sim.over, "own smoke lands", 15)
+	await until(func() -> bool: return g.sim.smokes.any(func(k: Dictionary) -> bool: return k.p.x == 2.0 + g.link.me) or g.sim.over, "own smoke lands", 15)
 	if (who == "guest") == (r == 0):
 		g.link.net.ws.close() # drop the line mid-battle
 	await until(func() -> bool: return g.state == "over", "battle ends")
