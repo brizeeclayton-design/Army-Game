@@ -81,6 +81,16 @@ static func primary(s: String, f: Callable, size := 24) -> Button:
 		b.add_theme_color_override(k, Color("211a05"))
 	b.add_theme_font_override("font", stencil)
 	return b
+static func entry(text: String, hint: String) -> LineEdit:
+	var e := LineEdit.new()
+	e.text = text
+	e.placeholder_text = hint
+	e.add_theme_font_size_override("font_size", 22)
+	e.add_theme_color_override("font_color", INK)
+	e.add_theme_color_override("font_placeholder_color", DIM)
+	e.add_theme_stylebox_override("normal", flat(Color("11140e"), 6, 10))
+	e.custom_minimum_size.y = 44
+	return e
 static func col(gap := 8, kids := []) -> VBoxContainer:
 	var b := VBoxContainer.new()
 	b.add_theme_constant_override("separation", gap)

@@ -16,6 +16,8 @@ var root: Control
 var screen: Control                ## the current screen's widgets
 var tip: Label
 var toast_t := 0.0
+var lasting := ""                  ## a message that stays up until it is cleared
+var link: Online                   ## set up in _ready; link.on while playing over the internet
 var state := "title"
 var vs_ai := false
 var powers_on := true
@@ -48,6 +50,8 @@ var whistles: Array = [null, null]
 
 func _ready() -> void:
 	rng.randomize()
+	link = Online.new()
+	add_child(link)
 	view.rig = rig
 	view.sound = sound
 	plan.view = view
@@ -71,6 +75,9 @@ func _ready() -> void:
 	plan.picked.connect(_on_picked)
 	thumbs.shoot(Defs.TROOPS + Defs.GUNS + Defs.STRUCTS.keys() + ["wire", "sandbag", "mine", "leaves", "hatch"])
 	_title()
+	var room := Online.invited()
+	if room:
+		link.join(room, Online.server())
 
 func say(s: String) -> void:
 	tip.text = s
@@ -111,6 +118,7 @@ func _pin(c: Control, preset: int, margin := 20) -> Control:
 # ---------------------------------------------------------------- title
 
 func _title() -> void:
+	link.stop()
 	state = "title"
 	air.grit_goal = 0.0
 	plan.end()
@@ -130,7 +138,7 @@ func _title() -> void:
 	c.add_child(Look.label("Trench Line", 76, Look.INK, Look.stencil))
 	c.add_child(Look.label("Two plastic armies, one table, three minutes to win it.", 21, Look.INK))
 	c.add_child(_gap(8))
-	c.add_child(Look.primary("Two players", func() -> void: _start(false), 27)); c.add_child(Look.button("Play against the computer", func() -> void: _start(true), 21)); c.add_child(_gap(4))
+	c.add_child(Look.primary("Two players", func() -> void: _start(false), 27)); c.add_child(Look.button("Play against the computer", func() -> void: _start(true), 21)); c.add_child(Look.button("Play online", link.menu, 21)); c.add_child(_gap(4))
 	var r := Look.row(8)
 	r.add_child(Look.grow(Look.label("Rounds", 19)))
 	var group := ButtonGroup.new()
@@ -141,8 +149,9 @@ func _title() -> void:
 	var pb := Look.button("On" if powers_on else "Off", func() -> void: pass, 17, true); pb.button_pressed = powers_on; pb.toggled.connect(func(on: bool) -> void: powers_on = on; pb.text = "On" if on else "Off"); pb.tooltip_text = "Lets each player call down smoke, rallies and lightning while watching the battle.\nOff means you only watch."; p.add_child(pb); c.add_child(p)
 	c.add_child(_volume("Volume", "Master"))
 	c.add_child(_volume("Battle sounds", "Battle"))
-	c.add_child(_gap(4))
-	c.add_child(Look.button("Quit game", _quit, 19))
+	if not Online.web():
+		c.add_child(_gap(4))
+		c.add_child(Look.button("Quit game", _quit, 19))
 	_pin(Look.panel(c, 26, Look.PANEL, .86), Control.PRESET_CENTER_RIGHT, 56)
 func _volume(name_: String, bus: String, name_w := 130) -> Control:
 	var r := Look.row(10)
@@ -190,14 +199,19 @@ func _start(ai: bool) -> void:
 	_new_round()
 func _new_round() -> void:
 	round_n += 1
-	seed_n = rng.randi() % 1000000
+	var s := rng.randi() % 1000000
+	var cash := rng.randi_range(22, 44) * 25
+	if link.on:
+		link.deal(s, cash, round_n)
+	_deal(s, cash)
+func _deal(s: int, cash: int) -> void:
+	seed_n = s
 	map = BattleMap.new(seed_n)
 	plan.map = map
 	sim = null
 	view.sim = null
 	view.set_map(map)
 	air.grit_goal = 0.0
-	var cash := rng.randi_range(22, 44) * 25
 	armies = [Army.new(0, cash), Army.new(1, cash)]
 	for a in armies:
 		Computer.place_hq(map, a)
@@ -211,6 +225,8 @@ func _briefing(cash: int) -> void:
 	c.custom_minimum_size.x = 470
 	c.add_child(Look.label("Round %d" % round_n, 46, Look.INK, Look.stencil))
 	c.add_child(Look.label("%s. %s" % [map.biome.name, _lay_of_land()], 20, Look.DIM, null, true))
+	if link.on:
+		c.add_child(Look.label("You command the %s." % Defs.SIDES[link.me].name, 24, Defs.SIDES[link.me].ui, Look.bold))
 	c.add_child(_gap(4))
 	c.add_child(Look.label("Each army gets", 20))
 	var m := Look.label("$0", 78, Look.GOLD, Look.stencil)
@@ -229,7 +245,10 @@ func _lay_of_land() -> String:
 # ---------------------------------------------------------------- turns
 
 func _turn(s: int) -> void:
-	side = s
+	side = link.me if link.on else s
+	if link.on:
+		_shop()
+		return
 	if s == 1 and vs_ai:
 		_computer_turn()
 		_night()
@@ -554,6 +573,12 @@ func _ready_up() -> void:
 	if state == "setup" and a.reserve.values().any(func(n: int) -> bool: return n > 0): _place_rest(); say("Your last troops took their places. Press Ready again to go on."); return
 	sound.click("coin")
 	plan.end()
+	if link.on:
+		if state == "report":
+			_send_orders()
+		else:
+			link.sync("plan", a.pack(), _night_online, "They're still planning.")
+		return
 	if state == "report":
 		if side == 0 and _needs_report(1):
 			_report(1)
@@ -567,7 +592,7 @@ func _ready_up() -> void:
 # ---------------------------------------------------------------- the night before
 
 func _needs_report(s: int) -> bool:
-	return not (vs_ai and s == 1) and armies[s].intel.lines.size() > 0
+	return not (vs_ai and s == 1) and not (link.on and s != link.me) and armies[s].intel.lines.size() > 0
 func _night() -> void:
 	for a in armies: a.units = a.units.filter(func(u: Dictionary) -> bool: return u.order != Defs.Order.PATROL or u.points.size() > 0 or true)
 	map.set_stamps(map.old_stamps + armies[0].stamps + armies[1].stamps)
@@ -580,9 +605,22 @@ func _night() -> void:
 		_report(1)
 	else:
 		_muster()
+func _night_online(theirs: Variant) -> void:
+	if not link.take(theirs):
+		return
+	map.set_stamps(map.old_stamps + armies[0].stamps + armies[1].stamps)
+	Recon.run(map, armies, seed_n)
+	if _needs_report(link.me):
+		_report(link.me)
+	else:
+		_send_orders()
+func _send_orders() -> void: # the night may have changed things, and so may the player after reading the report
+	link.sync("orders", armies[link.me].pack(), func(d: Variant) -> void:
+		if link.take(d):
+			_muster(), "They're reading their night report.")
 func _report(s: int) -> void:
 	side = s; var f := func() -> void: state = "report"; tab = "orders"; rig.home(); plan.begin(armies[s], true); _build_dock()
-	if vs_ai:
+	if vs_ai or link.on:
 		f.call()
 	else:
 		_hand_over("Night report for %s" % Defs.SIDES[s].short, "Your scouts are back with news. Only the %s player should look." % Defs.SIDES[s].short, "Read the report", f)
@@ -609,13 +647,18 @@ func _muster() -> void:
 	var l := Look.label("Both armies are in place", 26, Look.INK, Look.bold)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(l)
-	var b := Look.primary("Fight", _fight, 46)
+	var b := Look.primary("Fight", _press_fight, 46)
 	b.custom_minimum_size = Vector2(300, 92)
 	c.add_child(b)
 	_pin(Look.panel(c, 20), Control.PRESET_CENTER_BOTTOM, 40)
 
 # ---------------------------------------------------------------- battle
 
+func _press_fight() -> void:
+	if link.on:
+		link.sync("fight", null, func(_d: Variant) -> void: _fight(), "They haven't pressed Fight yet.")
+	else:
+		_fight()
 func _fight() -> void:
 	state = "battle"
 	speed = 1.0
@@ -655,7 +698,7 @@ func _fight() -> void:
 	bar.add_child(VSeparator.new()); hud.director = Look.button("Follow the action", _toggle_director, 18, true); hud.director.tooltip_text = "The camera cuts to wherever the fighting is worst."; bar.add_child(hud.director); bar.add_child(Look.button("Whole table", func() -> void: director = false; hud.director.button_pressed = false; watched = null; rig.home(), 18)); bar.add_child(VSeparator.new()); bar.add_child(_volume("Volume", "Master", 0)); _pin(Look.panel(bar, 8, Look.PANEL, .82), Control.PRESET_CENTER_BOTTOM, 14)
 	if powers_on:
 		for s in 2:
-			if not (vs_ai and s == 1):
+			if _commands(s):
 				_power_panel(s)
 	hud.feed = Look.col(3)
 	hud.feed.custom_minimum_size.x = 330
@@ -666,7 +709,7 @@ func _fight() -> void:
 	hud.card_box = cp
 	cp.visible = false
 	_pin(cp, Control.PRESET_TOP_RIGHT, 16)
-	_set_speed(1.0)
+	_show_speed(1.0)
 	say("Click any soldier to follow them. Scroll to zoom, drag to look around.")
 func _power_panel(s: int) -> void:
 	var c := Look.col(6)
@@ -682,7 +725,7 @@ func _power_panel(s: int) -> void:
 	hud["favor%d" % s] = bar
 	var list := []
 	var i := 0
-	for k: String in Defs.POWERS: var d: Dictionary = Defs.POWERS[k]; var b := Look.button("%s  %d" % [d.name, d.cost], func() -> void: _arm(s, k), 19, true); b.tooltip_text = "%s.\nCosts %d favour. Favour grows with time and kills. Key %d." % [d.blurb, d.cost, i + 1 + (5 if s else 0)]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; c.add_child(b); list.append([b, k]); i += 1
+	for k: String in Defs.POWERS: var d: Dictionary = Defs.POWERS[k]; var b := Look.button("%s  %d" % [d.name, d.cost], func() -> void: _arm(s, k), 19, true); b.tooltip_text = "%s.\nCosts %d favour. Favour grows with time and kills. Key %d." % [d.blurb, d.cost, i + 1 + (5 if s and not link.on else 0)]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; c.add_child(b); list.append([b, k]); i += 1
 	hud["powers%d" % s] = list
 	_pin(Look.panel(c, 12, Look.PANEL, .82), Control.PRESET_BOTTOM_LEFT if s == 0 else Control.PRESET_BOTTOM_RIGHT, 14)
 func _arm(s: int, k: String) -> void:
@@ -694,7 +737,15 @@ func _arm(s: int, k: String) -> void:
 	else:
 		aiming = {side = s, key = k}
 		say("%s: click where it should land." % Defs.POWERS[k].name)
+## Does someone at this screen command side s?
+func _commands(s: int) -> bool:
+	return s == link.me if link.on else not (vs_ai and s == 1)
 func _set_speed(v: float) -> void:
+	if link.on:
+		link.ask(["speed", v]) # both players share one clock
+	else:
+		_show_speed(v)
+func _show_speed(v: float) -> void:
 	if v > 0.0:
 		speed_before = v
 	speed = v
@@ -703,6 +754,10 @@ func _set_speed(v: float) -> void:
 
 func _process(dt: float) -> void:
 	dt = minf(dt, .1)
+	if lasting:
+		if tip.text != lasting or not tip.visible:
+			say(lasting)
+		toast_t = 1.0
 	if toast_t > 0.0:
 		toast_t -= dt
 		tip.modulate.a = clampf(toast_t * 2.0, 0, 1)
@@ -728,18 +783,16 @@ func _process(dt: float) -> void:
 
 func _run_battle(dt: float) -> void:
 	var game_dt := dt * speed
-	owed += game_dt
-	var n := 0
-	while owed >= Defs.TICK and n < 16 and not sim.over:
-		owed -= Defs.TICK
-		n += 1
-		sim.tick(Defs.TICK)
-		if vs_ai and powers_on:
-			Computer.think(sim, 1, ai_mem, rng)
-		_note(sim.events)
-		view.consume(sim.events)
-		sim.events.clear()
-	owed = minf(owed, .5)
+	if link.on:
+		game_dt = link.run(dt)
+	else:
+		owed += game_dt
+		var n := 0
+		while owed >= Defs.TICK and n < 16 and not sim.over:
+			owed -= Defs.TICK
+			n += 1
+			_tick()
+		owed = minf(owed, .5)
 	view.step(game_dt)
 	heat *= exp(-game_dt * .35)
 	if director:
@@ -752,6 +805,13 @@ func _run_battle(dt: float) -> void:
 			rig.yaw = randf_range(-.4, .4)
 	if sim.over:
 		_end_battle()
+func _tick() -> void:
+	sim.tick(Defs.TICK)
+	if vs_ai and powers_on:
+		Computer.think(sim, 1, ai_mem, rng)
+	_note(sim.events)
+	view.consume(sim.events)
+	sim.events.clear()
 func _note(ev: Array[Dictionary]) -> void:
 	for e in ev:
 		match e.k:
@@ -890,7 +950,20 @@ func _result() -> void:
 			v.add_child(Look.label("%d kills%s" % [u.kills, "" if u.alive else ", fell in action"], 16, Look.INK, null, true))
 			v.custom_minimum_size.x = 185
 			hr.add_child(Look.panel(v, 8, Look.RAISED.darkened(.25), 1.0))
-	c.add_child(_gap(4)); var row := Look.row(8); row.add_child(Look.button("Main menu", _title, 20)); var go := Look.primary("Play again" if done else "Next round", _start.bind(vs_ai) if done else _new_round); go.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(go); c.add_child(row); _pin(Look.panel(c, 26), Control.PRESET_CENTER)
+	c.add_child(_gap(4)); var row := Look.row(8); row.add_child(Look.button("Main menu", _title, 20)); var go := Look.primary("Play again" if done else "Next round", _next.bind(done)); go.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(go); c.add_child(row); _pin(Look.panel(c, 26), Control.PRESET_CENTER)
+
+func _next(done: bool) -> void:
+	if link.on:
+		link.sync("next", null, func(_d: Variant) -> void:
+			if link.me == 0:
+				_go_on(done), "They're still looking at the results.")
+	else:
+		_go_on(done)
+func _go_on(done: bool) -> void:
+	if done:
+		_start(vs_ai)
+	else:
+		_new_round()
 
 # ---------------------------------------------------------------- input
 
@@ -942,9 +1015,9 @@ func _battle_input(e: InputEvent) -> void:
 			_set_speed(SPEEDS[clampi(SPEEDS.find(speed) + (1 if e.keycode == KEY_BRACKETRIGHT else -1), 1, 5)])
 		elif e.keycode >= KEY_0 and e.keycode <= KEY_9 and powers_on:
 			var n: int = (e.keycode - KEY_0 + 9) % 10
-			var s := n / 5
+			var s := link.me if link.on else n / 5
 			var i := n % 5
-			if i < Defs.POWERS.size() and not (vs_ai and s == 1):
+			if i < Defs.POWERS.size() and _commands(s) and (n < 5 or not link.on):
 				_arm(s, Defs.POWERS.keys()[i])
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT and not e.pressed:
 		aiming = {}
@@ -955,7 +1028,10 @@ func _battle_input(e: InputEvent) -> void:
 		if h == null:
 			return
 		if aiming:
-			sim.power(aiming.side, aiming.key, h)
+			if link.on:
+				link.ask(["power", aiming.key, float(h.x), float(h.y)])
+			else:
+				sim.power(aiming.side, aiming.key, h)
 			aiming = {}
 			return
 		var q := view.piece_at(h, .7)
@@ -982,11 +1058,12 @@ func _menu() -> void:
 		return
 	if state == "title":
 		return
-	if state == "battle" and speed > 0.0:
+	if state == "battle" and speed > 0.0 and not link.on:
 		_set_speed(0.0)
 	var c := Look.col(8); c.custom_minimum_size.x = 340; var p := Look.panel(c, 22); p.name = "Menu"; p.z_index = 30; var shut := func() -> void: p.queue_free()
-	c.add_child(Look.label("Paused", 34, Look.INK, Look.stencil)); c.add_child(Look.primary("Carry on", _resume)); c.add_child(_volume("Volume", "Master")); c.add_child(_volume("Battle sounds", "Battle")); c.add_child(Look.button("Sound on or off (M)", func() -> void: sound.toggle_mute())); c.add_child(Look.button("Fast or full graphics (G)", func() -> void: _set_quality(not low))); c.add_child(Look.button("Screen shake on or off", func() -> void: view.shake_scale = 0.0 if view.shake_scale > 0 else 1.0; say("Shake on" if view.shake_scale > 0 else "Shake off"))); c.add_child(Look.button("Quit to the main menu", func() -> void: shut.call(); _title()))
-	c.add_child(Look.button("Quit game", _quit))
+	c.add_child(Look.label("Menu" if link.on else "Paused", 34, Look.INK, Look.stencil)); c.add_child(Look.primary("Carry on", _resume)); c.add_child(_volume("Volume", "Master")); c.add_child(_volume("Battle sounds", "Battle")); c.add_child(Look.button("Sound on or off (M)", func() -> void: sound.toggle_mute())); c.add_child(Look.button("Fast or full graphics (G)", func() -> void: _set_quality(not low))); c.add_child(Look.button("Screen shake on or off", func() -> void: view.shake_scale = 0.0 if view.shake_scale > 0 else 1.0; say("Shake on" if view.shake_scale > 0 else "Shake off"))); c.add_child(Look.button("Quit to the main menu", func() -> void: shut.call(); _title()))
+	if not Online.web():
+		c.add_child(Look.button("Quit game", _quit))
 	root.add_child(p)
 	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 
@@ -1018,7 +1095,7 @@ func _clear_points() -> void:
 
 func _resume() -> void:
 	root.get_node("Menu").queue_free()
-	if state == "battle":
+	if state == "battle" and not link.on:
 		_set_speed(speed_before)
 
 func _count_up(v: float, m: Label) -> void:
