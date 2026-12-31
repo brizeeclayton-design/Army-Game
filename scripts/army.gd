@@ -7,7 +7,8 @@ var money := 0
 var budget := 0
 var reserve := {}                    ## type -> how many are bought but not yet on the table
 var hq := Vector2.INF               ## the one command post
-var units: Array[Dictionary] = []    ## {type, p, order, wave, points}
+var units: Array[Dictionary] = []    ## {id, type, p, order, wave, at, follow, gap, points}. wave 0: sets off at its own time
+var next_id := 1
 var stamps: Array[Vector2] = []
 var wire: Array[Dictionary] = []     ## {p, a}
 var bags: Array[Dictionary] = []     ## {p, a}
@@ -25,11 +26,35 @@ func _init(s: int, cash: int) -> void:
 
 func add_unit(type: String, p: Vector2, order := -1, wave := 1) -> Dictionary:
 	var o: int = Defs.UNITS[type].order if order < 0 else order
-	var u := {type = type, p = p, order = o, wave = wave, points = []}
+	var u := {type = type, p = p, order = o, wave = wave, points = [], id = next_id, at = waves[0], follow = 0, gap = 4.0}
+	next_id += 1
 	if o == Defs.Order.SNEAK:
 		u.points = [sneak_to(p)]
 	units.append(u)
 	return u
+
+func by_id(id: int) -> Dictionary:
+	for u in units:
+		if u.id == id:
+			return u
+	return {}
+## Can u follow o? Not something that stays put or sneaks off, and not in a circle.
+func can_follow(u: Dictionary, o: Dictionary) -> bool:
+	if u.type in Defs.GUNS or u.type == "guard" or o.is_empty() or o.type in Defs.GUNS or o.type == "guard" or o.order == Defs.Order.SNEAK:
+		return false
+	for i in units.size() + 1:
+		if o.is_empty() or o.id == u.id:
+			return o.is_empty()
+		if o.order != Defs.Order.FOLLOW:
+			return true
+		o = by_id(o.follow)
+	return false
+## Anyone whose leader is gone or can't be followed any more attacks instead.
+func fix_follows() -> void:
+	for u in units:
+		if u.order == Defs.Order.FOLLOW and not can_follow(u, by_id(u.follow)):
+			u.order = Defs.Order.ATTACK
+			u.follow = 0
 
 static func sneak_to(p: Vector2) -> Vector2: # where someone at p sneaks until told otherwise
 	return Vector2(-p.x * .72, clampf(p.y, -17, 17))
@@ -50,10 +75,10 @@ static func unpack(s: int, cash: int, d: Variant) -> Army:
 	a.barrage_t = d.barrage_t
 	var spent := 0
 	for u: Variant in d.units:
-		if not u is Dictionary or not Defs.UNITS.has(u.get("type")) or not _spot(u.get("p")) or not u.get("order") is int or not u.get("wave") is int or not u.get("points") is Array or not u.points.all(_spot):
+		if not u is Dictionary or not Defs.UNITS.has(u.get("type")) or not _spot(u.get("p")) or not u.get("order") is int or not u.get("wave") is int or not u.get("id") is int or not u.get("follow") is int or not u.get("at") is float or not is_finite(u.at) or not u.get("gap") is float or not is_finite(u.gap) or not u.get("points") is Array or not u.points.all(_spot):
 			return null
 		spent += Defs.UNITS[u.type].cost
-		var n := {type = u.type, p = u.p, order = clampi(u.order, 0, Defs.ORDER_NAMES.size() - 1), wave = clampi(u.wave, 1, 2), points = u.points}
+		var n := {type = u.type, p = u.p, order = clampi(u.order, 0, Defs.ORDER_NAMES.size() - 1), wave = clampi(u.wave, 0, 2), points = u.points, id = u.id, at = clampf(u.at, 0.0, Defs.BATTLE_TIME), follow = u.follow, gap = clampf(u.gap, 2.0, 15.0)}
 		if u.get("name") is String:
 			n.name = u.name.left(60)
 		if _spot(u.get("start")):
@@ -79,6 +104,7 @@ static func unpack(s: int, cash: int, d: Variant) -> Army:
 		if not o is Dictionary or not _spot(o.get("a")) or not _spot(o.get("b")):
 			return null
 		a.tunnels.append({a = o.a, b = o.b})
+	a.fix_follows()
 	return a
 static func _spot(p: Variant) -> bool: # a point on the table
 	return p is Vector2 and absf(p.x) <= 40.0 and absf(p.y) <= 26.0

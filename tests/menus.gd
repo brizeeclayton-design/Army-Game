@@ -63,6 +63,40 @@ func _go() -> void:
 	await click(rifle.p, 2)
 	ok(g.plan.selection.is_empty(), "right click lets go")
 	await press("Place")
+	# start times and following, through the real buttons
+	await press("Orders")
+	var far := a.units.filter(func(u): return u.type == "rifle"); far.sort_custom(func(x, y): return _room(a, x) > _room(a, y))
+	var r1: Dictionary = far[0]; var r2: Dictionary = far[1]
+	await click(r1.p, 2); await click(r1.p); await wait(3)
+	await press("Hold")
+	await press("2nd whistle")
+	ok(r1.order == 1 and r1.wave == 2 and g.hud.waves[1][1].button_pressed and not g.hud.waves[0][1].button_pressed, "a whistle makes a holding soldier attack, and shows as picked")
+	await press("1st whistle")
+	ok(r1.wave == 1 and g.hud.waves[0][1].button_pressed and not g.hud.waves[1][1].button_pressed, "back to the first")
+	await press("1st whistle")
+	ok(r1.wave == 1 and g.hud.waves[0][1].button_pressed, "pressing it twice changes nothing")
+	var w2: float = a.waves[1]
+	g.whistles[0].value = 100
+	ok(a.waves[0] == 100.0 and a.waves[1] == w2 and g.whistles[1].value == w2, "one whistle doesn't push the other")
+	await press("Own time")
+	ok(r1.wave == 0 and r1.at == 100.0 and g.hud.at.get_parent().visible and g.hud.at.value == 100.0, "own time starts from the whistle's")
+	g.hud.at.value = 40; g.hud.at.value = 41; g.hud.at.value = 42
+	ok(r1.at == 42.0 and a.waves[0] == 100.0, "own time set")
+	await press("Undo")
+	ok(a.by_id(r1.id).at == 100.0, "one undo takes back a whole drag")
+	await wait(70)
+	await click(r2.p); await wait(3)
+	await press("Follow")
+	ok(g.plan.tool_ == "follow" and g.hud.orders[5].button_pressed and g.hud.follow.visible, "asks who to follow")
+	await click(r1.p); await wait(3)
+	r2 = a.by_id(r2.id)
+	ok(r2.order == Defs.Order.FOLLOW and r2.follow == r1.id and g.plan.tool_ == "" and g.hud.gap.get_parent().visible, "follows the one clicked")
+	g.hud.gap.value = 9
+	ok(r2.gap == 9.0, "spacing set")
+	await press("Whole army"); await press("2nd whistle")
+	ok(a.by_id(r2.id).order == Defs.Order.FOLLOW and a.units.all(func(u): return not u.order in Defs.GOING or u.wave == 2) and a.units.any(func(u): return u.order == 0), "whole army on one whistle leaves holders and followers alone")
+	g.whistles[0].value = 18
+	g.plan.selection.clear(); g.plan.picked.emit()
 	await press("Ready")
 	if g.state == "setup": await press("Ready")
 	if g.state == "report": await press("To battle")

@@ -9,8 +9,9 @@ const BATTLE_TIME := 180.0
 const TUNNEL_MAX := 26.0
 const TICK := 0.1
 
-enum Order { HOLD, ATTACK, FLANK_LEFT, FLANK_RIGHT, SNEAK }
-const ORDER_NAMES := ["Hold", "Attack", "Flank left", "Flank right", "Sneak"]
+enum Order { HOLD, ATTACK, FLANK_LEFT, FLANK_RIGHT, SNEAK, FOLLOW }
+const ORDER_NAMES := ["Hold", "Attack", "Flank left", "Flank right", "Sneak", "Follow"]
+const GOING := [Order.ATTACK, Order.FLANK_LEFT, Order.FLANK_RIGHT] ## orders that wait for a start time
 
 ## spd: units per second, rng: reach, acc: hit chance up close, cd: seconds between shots, r: base radius
 const UNITS := {

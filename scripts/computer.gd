@@ -132,6 +132,12 @@ static func give_plan(map: BattleMap, a: Army, rng: RandomNumberGenerator) -> vo
 			# the first goes deep, the next watches the middle of the field
 			spies += 1
 			u.points = [map.nearest_open(Vector2(-s * (rng.randf_range(16, 25) if spies % 2 else rng.randf_range(4, 9)), rng.randf_range(-15, 15)))]
+	for u in a.units: # officers lead from just behind
+		if u.type == "officer" and u.order == Defs.Order.ATTACK:
+			var near := a.units.filter(func(o: Dictionary) -> bool: return o.type == "rifle" and o.order in Defs.GOING)
+			if near:
+				u.order = Defs.Order.FOLLOW
+				u.follow = near.reduce(func(b: Dictionary, o: Dictionary) -> Dictionary: return o if o.p.distance_to(u.p) < b.p.distance_to(u.p) else b).id
 	aim(a, rng)
 
 static func aim(a: Army, rng: RandomNumberGenerator) -> void:

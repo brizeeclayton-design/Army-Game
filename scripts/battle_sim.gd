@@ -16,8 +16,13 @@ class Unit:
 	var alive := true
 	var order := 0
 	var wave := 1
+	var at := 0.0          # when a unit with wave 0 sets off, in seconds
+	var lead: Unit = null  # who to follow
+	var gap := 4.0         # how far behind
+	var slot := 0          # place among the followers
+	var head := Vector2.ZERO # the way it has been walking
 	var points: Array = []
-	var state := "hold"     # hold, advance, to_tunnel, sneak, lurk, rout, dead
+	var state := "hold"     # hold, advance, to_tunnel, sneak, lurk, follow, rout, dead
 	var home_state := "hold"
 	var go := false
 	var cd := 0.0
@@ -96,7 +101,7 @@ var shells: Array[Dictionary] = []
 var pending: Array[Dictionary] = []
 var armies: Array[Army]
 var blind := [false, false] ## has a side with guns lost everyone who could guide them?
-var blown := [0, 0]
+var blown := [[false, false], [false, false]] ## which whistles have gone, for each side
 var lost := [0.0, 0.0]
 var kills := [0, 0]
 var over := {}
@@ -140,12 +145,22 @@ func _init(m: BattleMap, a: Array[Army], s: int) -> void:
 						g.set_point_weight_scale(_id(w.p), 30.0 if kind == "horse" else 6.0)
 			grids[str(side) + kind] = g
 	for army in a:
+		var ids := {}
 		for u in army.units:
-			_enlist(u, army.side)
+			ids[u.id] = _enlist(u, army.side)
+		var count := {}
+		for u in army.units:
+			if u.order == Defs.Order.FOLLOW:
+				var n: Unit = ids[u.id]
+				n.lead = ids.get(u.follow)
+				n.slot = count.get(u.follow, 0)
+				count[u.follow] = n.slot + 1
 
-func _enlist(u: Dictionary, side: int) -> void:
+func _enlist(u: Dictionary, side: int) -> Unit:
 	var n := add_unit(u.type, side, u.get("start", u.p), u.order)
 	n.wave = u.wave
+	n.at = u.at
+	n.gap = u.gap
 	n.points = u.points
 	n.src = u
 	if u.has("name"):
@@ -157,7 +172,10 @@ func _enlist(u: Dictionary, side: int) -> void:
 			n.legs.assign(n.points)
 			if n.legs.is_empty():
 				n.state = "lurk"
+		Defs.Order.FOLLOW:
+			n.state = "follow"
 	n.home_state = n.state
+	return n
 
 func ev(k: String, o := {}) -> void:
 	o.k = k
@@ -249,8 +267,11 @@ func tick(dt: float) -> void:
 		for u: Unit in by_side[s]:
 			if not u.under:
 				buckets[_bucket(u.p)].append(u)
-		if blown[s] < 2 and t >= armies[s].waves[blown[s]]:
-			whistle(s)
+		for w in 2:
+			if not blown[s][w] and t >= armies[s].waves[w]:
+				blown[s][w] = true
+				_send_off(s, w + 1)
+		_send_off(s, 0)
 	var i := pending.size()
 	while i > 0:
 		i -= 1
@@ -302,19 +323,19 @@ func finish(winner: int, why: String) -> void:
 func later(delay: float, f: Callable) -> void:
 	pending.append({t = t + delay, f = f})
 
-func whistle(s: int) -> void:
-	blown[s] += 1
+## Starts everyone waiting for this whistle, or (wave 0) everyone whose own time has come.
+func _send_off(s: int, wave: int) -> void:
 	var n := 0
 	for u: Unit in by_side[s]:
-		if u.alive and u.order >= Defs.Order.ATTACK and u.order <= Defs.Order.FLANK_RIGHT and u.wave <= blown[s] and not u.go and not u.gun:
+		if u.alive and u.wave == wave and not u.go and not u.gun and u.order in Defs.GOING and (wave or t >= u.at):
 			u.go = true
 			n += 1
 			u.morale = minf(1.0, u.morale + .15)
-			later(rng.randf() * 1.6, func() -> void:
+			later(rng.randf() * .5, func() -> void:
 				if u.alive:
 					_set_off(u))
 	if n:
-		ev("whistle", {side = s, wave = blown[s], n = n})
+		ev("whistle", {side = s, wave = wave, n = n})
 
 func _set_off(u: Unit) -> void:
 	var dir := Defs.dir_of(u.side)
@@ -329,7 +350,7 @@ func _set_off(u: Unit) -> void:
 		u.legs.append(Vector2(dir * 16.0, z * .92))
 	elif u.points.size() > 0:
 		u.legs.assign(u.points)
-	else:
+	elif u.p.x * dir < Defs.ZONE:
 		u.legs.append(Vector2(dir * (Defs.ZONE + rng.randf_range(3.0, 6.0)), clampf(lerpf(u.p.y, foe.y, .15) + rng.randf_range(-3, 3), -19, 19)))
 		if not u.vehicle and not u.mounted:
 			var bd := 11.0
@@ -453,6 +474,8 @@ func _step_unit(u: Unit, dt: float) -> void:
 		"sneak":
 			if not (tgt and u.type == "sniper" and td < 20.0 and absf(u.p.x) < Defs.ZONE + 14.0 and u.p.x * Defs.dir_of(u.side) > 2.0):
 				_follow(u, u.d.spd * .62, dt, true)
+		"follow":
+			_step_follow(u, dt, tgt, td)
 		"advance":
 			u.bound -= dt
 			if u.bound < -1.1:
@@ -483,6 +506,40 @@ func _step_unit(u: Unit, dt: float) -> void:
 				want = 0.0
 			if want > 0.0:
 				_follow(u, want, dt, not tgt)
+
+## Keeps its place behind the leader: three abreast, each row one gap further back.
+func _step_follow(u: Unit, dt: float, tgt: Object, td: float) -> void:
+	var l := u.lead
+	if not l or not l.alive: # nobody left to follow, so carry on with the attack
+		u.lead = null
+		u.order = Defs.Order.ATTACK
+		u.go = true
+		_set_off(u)
+		return
+	if l.state == "rout":
+		return
+	if u.mounted and tgt and td < 6.0: # no gun, so it has to reach them
+		if td > 1.4:
+			_walk(u, (tgt.p - u.p).normalized(), u.d.spd, dt, false)
+		return
+	if not l.head: # hasn't moved yet, and neither do we
+		return
+	var h := l.head.normalized()
+	var col: int = [0, 1, -1][u.slot % 3]
+	var goal := l.p - h * (u.gap + (u.slot / 3) * maxf(1.6, u.gap * .5)) + h.orthogonal() * col * maxf(1.5, u.r * 2.4)
+	var q := u.p.distance_to(goal)
+	if q < .3 or l.moving < .1 and u.p.distance_to(l.p) <= u.gap + .4 and q < 2.0:
+		return
+	var spd := minf(u.d.spd * 1.25, l.moving + q * 1.2) # hurries a little to keep up
+	if q < 4.0:
+		u.path = PackedVector2Array()
+		_walk(u, (goal - u.p).normalized(), spd, dt, not tgt)
+		return
+	if u.legs.is_empty() or u.legs[0].distance_to(goal) > 3.0 or u.leg > 0:
+		u.legs.assign([goal])
+		u.leg = 0
+		u.path = PackedVector2Array()
+	_follow(u, spd, dt, not tgt)
 
 func _think(u: Unit) -> void:
 	u.think = .45 + rng.randf() * .35
@@ -630,6 +687,8 @@ func _walk(u: Unit, v: Vector2, spd: float, dt: float, face: bool) -> void:
 			n = u.p
 			u.repath = minf(u.repath, t + .5)
 	u.moving = n.distance_to(u.p) / dt
+	if u.moving > .1:
+		u.head = u.head.lerp(n - u.p, minf(1.0, dt * 1.5)) if u.head else n - u.p
 	u.p = n
 	refresh(u)
 	if face and v:

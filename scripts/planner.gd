@@ -6,7 +6,7 @@ signal picked
 signal said(text: String)
 
 const POINT_TOOLS := ["route"]
-const ORDER_COLORS := [Color(.92, .92, .86, .5), Color(1.0, .8, .2, .95), Color(.3, .85, .9, .95), Color(.3, .85, .9, .95), Color(.35, .6, 1.0, .95), Color(.78, .5, 1.0, .95)]
+const ORDER_COLORS := [Color(.92, .92, .86, .5), Color(1.0, .8, .2, .95), Color(.3, .85, .9, .95), Color(.3, .85, .9, .95), Color(.78, .5, 1.0, .95), Color(.4, .95, .55, .95)]
 var map: BattleMap
 var view: TableView
 var rig: CameraRig
@@ -19,6 +19,8 @@ var selection: Array[Dictionary] = []
 var hand: TableView.Piece = null
 var moving: Array = []              ## pieces being dragged: [piece, offset]
 var undo: Array[Dictionary] = []
+var touched := ""
+var touch_t := 0
 var mouse := Vector2.ZERO           ## on the ground
 var over := false
 var down := false
@@ -69,9 +71,17 @@ func set_tool(t: String) -> void:
 	changed.emit()
 
 func snapshot() -> void:
-	undo.append({money = army.money, reserve = army.reserve.duplicate(), hq = army.hq, units = army.units.duplicate(true), stamps = army.stamps.duplicate(), wire = army.wire.duplicate(true), bags = army.bags.duplicate(true), traps = army.traps.duplicate(true), tunnels = army.tunnels.duplicate(true)})
+	undo.append({money = army.money, reserve = army.reserve.duplicate(), hq = army.hq, units = army.units.duplicate(true), stamps = army.stamps.duplicate(), wire = army.wire.duplicate(true), bags = army.bags.duplicate(true), traps = army.traps.duplicate(true), tunnels = army.tunnels.duplicate(true), waves = army.waves.duplicate()})
+	touched = ""
 	if undo.size() > 60:
 		undo.pop_front()
+## A slider sends many small changes. This keeps one undo step for each drag.
+func touch(what: String) -> void:
+	var now := Time.get_ticks_msec()
+	if touched != what or now - touch_t > 1500:
+		snapshot()
+	touched = what
+	touch_t = now
 func step_back() -> void:
 	if undo.is_empty():
 		return
@@ -79,7 +89,7 @@ func step_back() -> void:
 	for k: String in s:
 		army.set(k, s[k])
 	selection.clear()
-	if tool_ in POINT_TOOLS: # nobody is picked any more, so there is no one to give points to
+	if tool_ in POINT_TOOLS or tool_ == "follow": # nobody is picked any more, so there is no one to give points to
 		set_tool("")
 	refresh()
 	sound.click("dig", 1.3)
@@ -194,6 +204,9 @@ func _press(e: InputEventMouseButton) -> void:
 		return
 	if tool_ in POINT_TOOLS:
 		_add_point(mouse)
+		return
+	if tool_ == "follow":
+		_pick_leader(view.piece_at(mouse))
 		return
 	if tool_ == "barrage":
 		army.barrage = mouse
@@ -426,7 +439,7 @@ func _take(o: Dictionary, q: TableView.Piece) -> void:
 		army.reserve[o.type] = army.reserve.get(o.type, 0) + 1
 	else:
 		army.money += Defs.info(o.type).cost
-	army.units = army.units.filter(func(u: Dictionary) -> bool: return not is_same(u, o)); picked.emit(); changed.emit()
+	army.units = army.units.filter(func(u: Dictionary) -> bool: return not is_same(u, o)); army.fix_follows(); picked.emit(); changed.emit()
 func remove_selected() -> void:
 	if selection.is_empty():
 		return
@@ -435,7 +448,40 @@ func remove_selected() -> void:
 		_take(u, _piece_of(u))
 
 func select_where(f: Callable) -> void: selection.assign(army.units.filter(func(u: Dictionary) -> bool: return not u.type in Defs.GUNS and f.call(u))); _rings(); picked.emit()
+func _pick_leader(q: TableView.Piece) -> void:
+	if not q or q.side != army.side or not q.plan.has("order"):
+		said.emit("Click one of your soldiers for them to follow.")
+		return
+	var lead: Dictionary = q.plan
+	var who := selection.filter(func(u: Dictionary) -> bool: return not is_same(u, lead) and army.can_follow(u, lead))
+	if who.is_empty():
+		said.emit("They can't follow that one. Pick a soldier or tank that isn't sneaking, guarding or following them.")
+		return
+	snapshot()
+	for u: Dictionary in who:
+		if army.can_follow(u, lead): # checked again, as each one changes who follows whom
+			u.order = Defs.Order.FOLLOW
+			u.follow = lead.id
+			u.points = []
+	army.fix_follows()
+	sound.click("tick", 1.2)
+	_rings()
+	set_tool("")
+	picked.emit()
+func set_gap(v: float) -> void:
+	touch("gap")
+	for u in selection:
+		if u.order == Defs.Order.FOLLOW:
+			u.gap = v
 func give_order(o: int) -> void:
+	if o == Defs.Order.FOLLOW: # needs someone to follow first
+		if selection.all(func(u: Dictionary) -> bool: return u.type in Defs.GUNS or u.type == "guard"):
+			said.emit("Guns and guards stay where they are.")
+			set_tool("")
+		else:
+			set_tool("" if tool_ == "follow" else "follow")
+		picked.emit()
+		return
 	var skipped := 0
 	var n := 0
 	var same := true
@@ -452,6 +498,7 @@ func give_order(o: int) -> void:
 			u.points = [map.nearest_open(Army.sneak_to(u.p))]
 		u.order = o
 		n += 1
+	army.fix_follows()
 	if n == 0 or same: # nothing to undo
 		undo.pop_back()
 	if skipped:
@@ -461,12 +508,34 @@ func give_order(o: int) -> void:
 	_rings()
 	set_tool("")
 	picked.emit()
-func set_wave(w: int) -> void:
+## Everyone in the selection who can be given a start time. If they are all on Hold, they are the ones meant.
+func goers() -> Array[Dictionary]:
+	var out := selection.filter(func(u: Dictionary) -> bool: return u.order in Defs.GOING)
+	if out.is_empty():
+		out = selection.filter(func(u: Dictionary) -> bool: return u.order == Defs.Order.HOLD and not u.type in Defs.GUNS and u.type != "guard")
+	return out
+func set_wave(w: int) -> void: # 1 or 2: with that whistle. 0: at their own time
+	var who := goers()
+	if who.is_empty():
+		said.emit("Followers go when their leader goes." if selection.any(func(u: Dictionary) -> bool: return u.order == Defs.Order.FOLLOW) else ("Sneaking soldiers set off as soon as the battle starts." if selection.any(func(u: Dictionary) -> bool: return u.order == Defs.Order.SNEAK) else "Guns and guards stay where they are."))
+		picked.emit()
+		return
 	snapshot()
-	for u in selection:
+	for u in who:
+		if u.order == Defs.Order.HOLD:
+			u.order = Defs.Order.ATTACK
+		if w == 0 and u.wave > 0:
+			u.at = army.waves[u.wave - 1]
 		u.wave = w
+	sound.click("tick", 1.2)
+	army.fix_follows()
 	_rings()
 	picked.emit()
+func set_at(v: float) -> void:
+	touch("at")
+	for u in goers():
+		if u.wave == 0:
+			u.at = v
 func _add_point(p: Vector2) -> void:
 	if not map.in_bounds(p, 1.0):
 		return
@@ -501,7 +570,7 @@ func _rings() -> void:
 		if not q.plan.has("order"):
 			continue
 		var sel := selection.any(func(u: Dictionary) -> bool: return is_same(u, q.plan)); var c: Color = ORDER_COLORS[q.plan.order]
-		if q.plan.wave == 2 and q.plan.order in [1, 2, 3]:
+		if q.plan.wave == 2 and q.plan.order in Defs.GOING:
 			c = c.lerp(Color(1.0, .35, .1), .6)
 		q.ring = Color(c, 1.0) if sel else Color(c, c.a * .55)
 		q.dashed = sel
@@ -559,6 +628,10 @@ func _lines() -> void:
 			var z := -17.5 if (u.order == Defs.Order.FLANK_LEFT) == (army.side == 0) else 17.5
 			_line(at, Vector2(-dir * 7.0, z), c, r)
 			_line(Vector2(-dir * 7.0, z), Vector2(dir * 16.0, z * .92), c, r)
+		elif u.order == Defs.Order.FOLLOW:
+			var l := army.by_id(u.follow)
+			if l:
+				_line(at, l.get("start", l.p), c, r, .6)
 	for path: Dictionary in army.intel.paths:
 		var pts: Array = path.pts
 		for i in range(0, pts.size(), 2):

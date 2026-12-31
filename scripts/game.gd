@@ -496,22 +496,50 @@ func _tab_orders(box: Container, a: Army) -> void:
 	g.add_theme_constant_override("v_separation", 6)
 	box.add_child(g)
 	hud.orders = []
-	var tips := ["Stay put and shoot.", "Go over the top at the whistle and head straight for the enemy.", "Swing round the left side of the table.", "Swing round the right side of the table.", "Scouts and snipers only. Creep to the spot you click on the table. Scouts report what they see the night before the battle."]
+	var tips := ["Stay put and shoot.", "Go over the top at their start time and head straight for the enemy.", "Swing round the left side of the table.", "Swing round the right side of the table.", "Scouts and snipers only. Creep to the spot you click on the table. Scouts report what they see the night before the battle.", "Walk behind another soldier or a tank and stop when they stop. If the leader falls, they attack on their own."]
 	for i in Defs.ORDER_NAMES.size(): var b := Look.button(Defs.ORDER_NAMES[i], func() -> void: plan.give_order(i), 18, true); b.tooltip_text = tips[i]; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(b); hud.orders.append(b)
-	var w := Look.row(6)
-	w.add_child(Look.grow(Look.label("Goes on the", 18)))
-	hud.waves = []
-	for i in 2: var b := Look.button(["1st whistle", "2nd whistle"][i], func() -> void: plan.set_wave(i + 1), 17, true); w.add_child(b); hud.waves.append(b)
-	box.add_child(w); var pr := Look.row(6); hud.route = Look.button("Draw a route", func() -> void: plan.set_tool("" if plan.tool_ == "route" else "route"), 17, true); hud.route.tooltip_text = "Click points on the table for attackers to pass through before they turn on the enemy."; pr.add_child(hud.route); pr.add_child(Look.button("Clear points", _clear_points, 17)); box.add_child(pr)
+	hud.follow = Look.label("", 17, Look.GOLD, null, true)
+	box.add_child(hud.follow)
+	hud.gap = _time_row(box, "Spacing", 4, 2, 15, plan.set_gap, "%d paces")
+	var pr := Look.row(6); hud.route = Look.button("Draw a route", func() -> void: plan.set_tool("" if plan.tool_ == "route" else "route"), 17, true); hud.route.tooltip_text = "Click points on the table for attackers to pass through before they turn on the enemy."; pr.add_child(hud.route); pr.add_child(Look.button("Clear points", _clear_points, 17)); box.add_child(pr)
 	box.add_child(_gap(2))
-	box.add_child(Look.label("Whistles", 20, Look.INK, Look.bold))
-	for i in 2: whistles[i] = _time_row(box, ["First", "Second"][i], a.waves[i], 2, 170, _set_whistle.bind(i))
+	box.add_child(Look.label("When they set off", 20, Look.INK, Look.bold))
+	var w := Look.row(6)
+	hud.waves = []
+	for k in [[1, "1st whistle", "They go when your first whistle blows."], [2, "2nd whistle", "They go when your second whistle blows."], [0, "Own time", "Give just these soldiers their own start time."]]: var b := Look.button(k[1], func() -> void: plan.set_wave(k[0]), 17, true); b.tooltip_text = k[2]; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; w.add_child(b); hud.waves.append([k[0], b])
+	box.add_child(w)
+	hud.at = _time_row(box, "They go at", 18, 0, 170, plan.set_at)
+	box.add_child(Look.label("Seconds after the battle starts", 17, Look.DIM))
+	for i in 2: whistles[i] = _time_row(box, ["1st whistle", "2nd whistle"][i], a.waves[i], 0, 170, _set_whistle.bind(i))
 	if a.has_guns():
 		box.add_child(_gap(2)); box.add_child(Look.label("Barrage", 20, Look.INK, Look.bold)); hud.barrage = Look.button("", func() -> void: plan.set_tool("barrage"), 18); hud.barrage.tooltip_text = "All your guns pound this spot for 32 seconds. After that they only fire at enemies your scouts or sneaking snipers can see."; box.add_child(hud.barrage); _time_row(box, "Opens at", a.barrage_t, 0, 148, func(v: float) -> void: a.barrage_t = v)
 	_on_picked()
-func _time_row(box: Container, name_: String, v: float, lo: float, hi: float, f: Callable) -> HSlider:
-	var r := Look.row(10); var n := Look.label(name_, 18); n.custom_minimum_size.x = 70; r.add_child(n); var s := HSlider.new(); s.min_value = lo; s.max_value = hi; s.step = 1; s.value = v; s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.size_flags_vertical = Control.SIZE_SHRINK_CENTER; s.custom_minimum_size.y = 28; s.focus_mode = Control.FOCUS_NONE; r.add_child(s); var l := Look.label(Look.clock(v), 20, Look.GOLD, Look.bold); l.custom_minimum_size.x = 44; r.add_child(l); box.add_child(r); s.value_changed.connect(func(x: float) -> void: l.text = Look.clock(x); f.call(x))
+func _time_row(box: Container, name_: String, v: float, lo: float, hi: float, f: Callable, unit := "%d s") -> HSlider:
+	var r := Look.row(10)
+	var n := Look.label(name_, 18)
+	n.custom_minimum_size.x = 88
+	r.add_child(n)
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = 1
+	s.value = v
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.custom_minimum_size.y = 28
+	s.focus_mode = Control.FOCUS_NONE
+	r.add_child(s)
+	var l := Look.label(unit % v, 20, Look.GOLD, Look.bold)
+	l.custom_minimum_size.x = 48 if unit == "%d s" else 80
+	r.add_child(l)
+	box.add_child(r)
+	s.set_meta("show", func(x: float) -> void: l.text = unit % x)
+	s.value_changed.connect(func(x: float) -> void: l.text = unit % x; f.call(x))
 	return s
+## Moves a slider to match the plan, without that counting as a change.
+func _show_time(s: HSlider, v: float) -> void:
+	s.set_value_no_signal(v)
+	s.get_meta("show").call(v)
 func _on_picked() -> void:
 	if state != "setup" and state != "report":
 		return
@@ -530,7 +558,19 @@ func _on_picked() -> void:
 		bits.append("%d %s" % [kinds[k], Defs.plural(k)] if kinds[k] > 1 else "1 " + Defs.UNITS[k].name.to_lower())
 	hud.picked.text = "Click a soldier, or drag a box round several." if s.is_empty() else (Defs.UNITS[s[0].type].name if s.size() == 1 else ", ".join(bits))
 	for i in hud.orders.size(): hud.orders[i].disabled = s.is_empty(); hud.orders[i].set_pressed_no_signal(s.size() > 0 and s.all(func(u: Dictionary) -> bool: return u.order == i))
-	for i in 2: hud.waves[i].disabled = s.is_empty(); hud.waves[i].set_pressed_no_signal(s.size() > 0 and s.all(func(u: Dictionary) -> bool: return u.wave == i + 1 and u.order in [1, 2, 3]))
+	var go := plan.goers()
+	var going: bool = go.size() > 0 and go[0].order in Defs.GOING
+	for k: Array in hud.waves: k[1].disabled = s.is_empty(); k[1].set_pressed_no_signal(going and go.all(func(u: Dictionary) -> bool: return u.wave == k[0]))
+	var own := go.filter(func(u: Dictionary) -> bool: return going and u.wave == 0)
+	hud.at.get_parent().visible = own.size() > 0
+	if own: _show_time(hud.at, own[0].at)
+	for i in 2: _show_time(whistles[i], armies[side].waves[i])
+	var tail := s.filter(func(u: Dictionary) -> bool: return u.order == Defs.Order.FOLLOW)
+	hud.gap.get_parent().visible = tail.size() > 0
+	if tail: _show_time(hud.gap, tail[0].gap)
+	if plan.tool_ == "follow":
+		hud.orders[Defs.Order.FOLLOW].set_pressed_no_signal(true)
+	_show_follow()
 	hud.goal.visible = plan.aiming_sneak()
 	hud.route.disabled = not s.any(func(u: Dictionary) -> bool: return u.order == Defs.Order.ATTACK)
 	if plan.tool_ in Planner.POINT_TOOLS:
@@ -563,6 +603,8 @@ func _refresh_dock() -> void:
 		hud.barrage.text = "Click the table to aim" if plan.tool_ == "barrage" else ("Pick a target" if a.barrage == Vector2.INF else "Change target")
 	if hud.has("goal"):
 		hud.goal.visible = plan.aiming_sneak()
+		hud.orders[Defs.Order.FOLLOW].set_pressed_no_signal(plan.tool_ == "follow" or plan.selection.size() > 0 and plan.selection.all(func(u: Dictionary) -> bool: return u.order == Defs.Order.FOLLOW))
+		_show_follow()
 	if hud.has("route"):
 		hud.route.set_pressed_no_signal(plan.tool_ == "route")
 func _place_rest() -> void:
@@ -695,7 +737,12 @@ func _fight() -> void:
 	hud.clock.custom_minimum_size.x = 120
 	hud.clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top.add_child(names[0])
-	top.add_child(hud.clock)
+	var mid := Look.col(-4)
+	mid.add_child(hud.clock)
+	hud.since = Look.label("", 15, Look.DIM)
+	hud.since.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mid.add_child(hud.since)
+	top.add_child(mid)
 	top.add_child(names[1])
 	_pin(Look.panel(top, 10, Look.PANEL, .82), Control.PRESET_CENTER_TOP, 12)
 	var bar := Look.row(6)
@@ -826,6 +873,7 @@ func _refresh_battle() -> void:
 	hud.told = sim.t
 	if news:
 		hud.clock.text = Look.clock(Defs.BATTLE_TIME - sim.t)
+		hud.since.text = "%d s in" % int(sim.t)
 	for s in 2:
 		if news:
 			var men := 0
@@ -853,7 +901,7 @@ func _mood(u: BattleSim.Unit) -> String:
 		return "Hidden from the enemy"
 	if u.supp > .6:
 		return "Pinned down"
-	return {"hold": "Holding the line", "advance": "Going over the top", "to_tunnel": "Heading for the tunnel", "sneak": "Sneaking", "lurk": "Lying in wait"}.get(u.state, "Fighting")
+	return {"hold": "Holding the line", "advance": "Going over the top", "to_tunnel": "Heading for the tunnel", "sneak": "Sneaking", "follow": "Following", "lurk": "Lying in wait"}.get(u.state, "Fighting")
 
 func _end_battle() -> void:
 	state = "over"
@@ -1019,12 +1067,18 @@ func _menu() -> void:
 	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 
 func _set_whistle(v: float, i: int) -> void:
-	var a := armies[side]
-	a.waves[i] = v
-	if i == 0 and a.waves[1] < v + 5.0:
-		whistles[1].value = v + 5.0
-	elif i == 1 and a.waves[0] > v - 5.0:
-		whistles[0].value = maxf(2.0, v - 5.0)
+	plan.touch("whistle%d" % i)
+	armies[side].waves[i] = v
+## Says who the picked soldiers follow, or how to choose.
+func _show_follow() -> void:
+	var tail := plan.selection.filter(func(u: Dictionary) -> bool: return u.order == Defs.Order.FOLLOW)
+	hud.follow.visible = tail.size() > 0 or plan.tool_ == "follow"
+	if plan.tool_ == "follow":
+		hud.follow.text = "Click the soldier or tank they should follow."
+	elif tail:
+		var l := armies[side].by_id(tail[0].follow)
+		var one := tail.all(func(u: Dictionary) -> bool: return u.follow == tail[0].follow)
+		hud.follow.text = ("Following the %s. Press Follow to pick someone else." % Defs.UNITS[l.type].name.to_lower()) if one and l else "Following different leaders."
 
 func _sell_all() -> void:
 	var a := armies[side]
