@@ -18,7 +18,6 @@ const WHY := {
 	"gone": "The room has closed.",
 	"left": "The other player left the game.",
 	"lost": "The other player lost their connection and didn't come back.",
-	"restart": "The server restarted, so the room closed.",
 }
 var ws: WebSocketPeer
 var url := ""
@@ -125,7 +124,7 @@ func _from_server(text: String) -> void:
 			code = str(m.code)
 			token = str(m.token)
 			seat = int(m.seat)
-			first = {t = "back", code = code, token = token}
+			_seat_note()
 			in_room.emit(code)
 		"paired":
 			_pair()
@@ -147,9 +146,12 @@ func _from_server(text: String) -> void:
 			status.emit("")
 		"error", "closed":
 			_end(WHY.get(m.get("why"), "The room has closed."))
+func _seat_note() -> void: # enough for the server to give back our seat, even if it has restarted
+	first = {t = "back", code = code, token = token, seat = seat, paired = together}
 func _pair() -> void:
 	if not together:
 		together = true
+		_seat_note()
 		paired.emit()
 func _from_player(p: PackedByteArray) -> void:
 	if p.size() < 8:

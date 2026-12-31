@@ -50,12 +50,29 @@ test("a dropped player can come back", async () => {
 	b.terminate();
 	assert.equal((await a.next()).t, "other_away");
 	const b2 = await player();
-	b2.say({ t: "back", code: rb.code, token: rb.token });
+	b2.say({ t: "back", code: rb.code, token: rb.token, seat: 1, paired: true });
 	assert.deepEqual(await b2.next(), { t: "back", paired: true, both: true });
 	assert.equal((await a.next()).t, "other_back");
 	b2.say(Buffer.from([5]));
 	assert.deepEqual([...(await a.next())], [5]);
 	a.say({ t: "leave" });
+});
+test("players re-form their room after a server restart", async () => {
+	const { a, b, ra, rb } = await pair();
+	rooms.clear(); // what a restart does
+	a.terminate(); b.terminate();
+	const a2 = await player(), b2 = await player(), c = await player();
+	a2.say({ t: "back", code: ra.code, token: ra.token, seat: 0, paired: true });
+	assert.deepEqual(await a2.next(), { t: "back", paired: true, both: false });
+	c.say({ t: "back", code: ra.code, token: "x".repeat(36), seat: 1, paired: true });
+	assert.equal((await c.next()).why, "gone");
+	b2.say({ t: "back", code: rb.code, token: rb.token, seat: 1, paired: true });
+	assert.deepEqual(await b2.next(), { t: "back", paired: true, both: true });
+	assert.equal((await a2.next()).t, "other_back");
+	b2.say(Buffer.from([7]));
+	assert.deepEqual([...(await a2.next())], [7]);
+	a2.say({ t: "leave" });
+	assert.deepEqual(await b2.next(), { t: "closed", why: "left" });
 });
 test("a player who never returns ends the room", async () => {
 	const { a, b } = await pair();
