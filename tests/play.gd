@@ -169,6 +169,7 @@ func plan_side(s: int, full: bool) -> void:
 
 func _go() -> void:
 	RenderingServer.render_loop_enabled = false
+	root.size = Vector2i(1600, 900) # without a screen the window starts square, which puts targets under the side panel
 	g = load("res://scenes/main.tscn").instantiate()
 	root.add_child(g)
 	g.rng.seed = 21

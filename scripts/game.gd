@@ -119,6 +119,8 @@ func _pin(c: Control, preset: int, margin := 20) -> Control:
 # ---------------------------------------------------------------- title
 
 func _title() -> void:
+	if root.has_node("Menu"):
+		root.get_node("Menu").queue_free()
 	link.stop()
 	state = "title"
 	air.grit_goal = 0.0
@@ -1059,7 +1061,7 @@ func _set_quality(l: bool) -> void:
 	say("Fast graphics" if low else "Full graphics")
 func _menu() -> void:
 	if root.has_node("Menu"):
-		root.get_node("Menu").queue_free()
+		_resume()
 		return
 	if state == "title":
 		return
@@ -1094,6 +1096,7 @@ func _toggle_director() -> void:
 		rig.home()
 
 func _clear_points() -> void:
+	plan.snapshot()
 	for u in plan.selection:
 		u.points = []
 	plan.picked.emit()

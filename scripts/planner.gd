@@ -75,6 +75,8 @@ func step_back() -> void:
 	for k: String in s:
 		army.set(k, s[k])
 	selection.clear()
+	if tool_ in POINT_TOOLS: # nobody is picked any more, so there is no one to give points to
+		set_tool("")
 	refresh()
 	sound.click("dig", 1.3)
 func refresh() -> void:
@@ -417,6 +419,7 @@ func select_where(f: Callable) -> void: selection.assign(army.units.filter(func(
 func give_order(o: int) -> void:
 	var skipped := 0
 	var n := 0
+	snapshot()
 	for u in selection:
 		if u.type in Defs.GUNS or o == Defs.Order.SNEAK and not Defs.UNITS[u.type].has("stealth"):
 			skipped += 1
@@ -424,6 +427,8 @@ func give_order(o: int) -> void:
 		u.order = o
 		u.points = []
 		n += 1
+	if n == 0:
+		undo.pop_back()
 	if skipped:
 		said.emit("Only scouts and snipers can sneak." if o == Defs.Order.SNEAK else "Guns follow the barrage plan instead.")
 	elif n:
@@ -432,6 +437,7 @@ func give_order(o: int) -> void:
 	set_tool("patrol" if o == Defs.Order.PATROL and n else ("sneak" if o == Defs.Order.SNEAK and n else ""))
 	picked.emit()
 func set_wave(w: int) -> void:
+	snapshot()
 	for u in selection:
 		u.wave = w
 	_rings()
@@ -440,6 +446,9 @@ func _add_point(p: Vector2) -> void:
 	if not map.in_bounds(p, 1.0):
 		return
 	var mid := Vector2.ZERO; var who := selection.filter(func(u: Dictionary) -> bool: return u.order == (Defs.Order.PATROL if tool_ == "patrol" else Defs.Order.SNEAK if tool_ == "sneak" else Defs.Order.ATTACK))
+	if who.is_empty():
+		return
+	snapshot()
 	for u: Dictionary in who:
 		mid += u.p / who.size()
 	for u: Dictionary in who:
