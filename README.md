@@ -1,0 +1,20 @@
+# Trench Line
+
+Open the project in Godot 4.8 and press F5.
+
+| Where | What |
+|---|---|
+| `scripts/defs.gd` | Every price, health value, range and power. Balance the game here. |
+| `scripts/battle_map.gd` | Random map generation |
+| `scripts/battle_sim.gd` | Battle rules, with no drawing code |
+| `scripts/recon.gd` | The night scouting before a battle |
+| `scripts/computer.gd` | The computer opponent |
+| `scripts/planner.gd` | Placing, digging and giving orders |
+| `scripts/table_view.gd`, `fx.gd`, `models.gd`, `kit.gd` | Pieces, smoke and miniatures |
+| `scripts/game.gd` | Screens and the order of play |
+
+Controls: scroll to zoom, right-drag to pan, middle-drag to turn, WASD to move, Q and E to turn. In battle: Space pauses, [ and ] change speed. M mutes, volume sliders are on the title screen, in the Esc menu and under the battle, G switches to faster graphics, F11 is full screen.
+
+Automated battles: `godot --headless --path . -s tests/balance.gd -- 20`
+
+Fonts are Saira Stencil One and Barlow Semi Condensed, under the SIL Open Font License (see `assets/fonts`).
