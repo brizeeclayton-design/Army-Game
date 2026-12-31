@@ -12,7 +12,7 @@ static func shop(cash: int, rng: RandomNumberGenerator, keep := .4) -> Dictionar
 				left[0] -= Defs.UNITS[type].cost
 	add.call("mg")
 	add.call("rifle", 6)
-	add.call("scout")
+	add.call("scout", 2) # guns only fire at what scouts report
 	add.call("officer")
 	match ["line", "storm", "armour", "horse"][rng.randi() % 4]:
 		"armour":
@@ -115,10 +115,13 @@ static func build(map: BattleMap, a: Army, rng: RandomNumberGenerator) -> void:
 static func give_plan(map: BattleMap, a: Army, rng: RandomNumberGenerator) -> void:
 	var s := -Defs.dir_of(a.side)
 	var walkers := 0
+	var spies := 0
 	a.waves.assign([roundf(rng.randf_range(10, 32)), roundf(rng.randf_range(55, 95))])
 	for u in a.units:
 		if u.order == Defs.Order.SNEAK:
-			u.points = [map.nearest_open(Vector2(-s * rng.randf_range(16, 25), rng.randf_range(-15, 15)))]
+			# the first goes deep, the next watches the middle of the field
+			spies += 1
+			u.points = [map.nearest_open(Vector2(-s * (rng.randf_range(16, 25) if spies % 2 else rng.randf_range(4, 9)), rng.randf_range(-15, 15)))]
 		elif u.type == "rifle" and walkers < 2:
 			walkers += 1
 			u.order = Defs.Order.PATROL

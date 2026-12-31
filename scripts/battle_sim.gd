@@ -101,6 +101,7 @@ var smokes: Array[Dictionary] = []
 var pending: Array[Dictionary] = []
 var armies: Array[Army]
 var favor := [35.0, 35.0]
+var blind := [false, false] ## has a side with guns lost everyone who could guide them?
 var blown := [0, 0]
 var lost := [0.0, 0.0]
 var kills := [0, 0]
@@ -533,22 +534,25 @@ func _think(u: Unit) -> void:
 	if u.d.has("stealth"):
 		_spy(u)
 
-## Sneaking units report what is near them, and may be spotted by sentries and patrols.
+## Scouts and sneaking snipers report what is near them, and sneaking units may be spotted by sentries and patrols.
 func _spy(u: Unit) -> void:
-	if u.state != "sneak" and u.state != "lurk":
-		return
+	var sneaking := u.state == "sneak" or u.state == "lurk"
 	var sight: float = u.d.sight
+	if sneaking or u.type == "scout" and u.state != "rout": # scouts guide the guns whatever their orders are
+		for e in near(u.p, sight):
+			if e.side != u.side and not e.hidden and not e.under and e.p.distance_to(u.p) < sight:
+				e.marked_until = t + 5.0
+	if not sneaking:
+		return
 	var hide: float = u.d.stealth
 	if map.tree[u.c] or u.crater or u.trench:
 		hide *= .6
 	if u.state == "lurk":
 		hide *= .7
-	for e in near(u.p, maxf(sight, 9.0)):
+	for e in near(u.p, 9.0):
 		if e.side == u.side:
 			continue
 		var q := e.p.distance_to(u.p)
-		if q < sight:
-			e.marked_until = t + 5.0
 		var spot := watch_range(e.type, e.state == "patrol")
 		if q < spot and rng.randf() < hide * .55 * (1.0 - .5 * q / spot):
 			u.seen_until = t + 7.0
@@ -821,15 +825,13 @@ func _step_gun(u: Unit) -> void:
 		spread = 3.4
 		rush = .62
 	elif by_side[1 - u.side].size() > 0:
-		# the crew picks the thickest crowd it knows about; scouts' reports count for more
+		# the crew can only fire at what a scout or sneaking sniper is reporting, and picks the thickest crowd of it
 		var best := 0.0
-		var foes: Array = by_side[1 - u.side]
 		var pick: Unit = null
-		for i in 8:
-			var e: Unit = foes[rng.randi() % foes.size()]
-			if not e.alive or e.under or e.hidden or not reaches.call(e.p):
+		for e: Unit in by_side[1 - u.side]:
+			if e.marked_until <= t or not e.alive or e.under or e.hidden or not reaches.call(e.p):
 				continue
-			var n := rng.randf() * 2.0 + (3.0 if e.marked_until > t else 0.0)
+			var n := rng.randf() * 2.0 + 3.0
 			for o in near(e.p, 3.5):
 				n += -3.0 if o.side == u.side else (4.0 if o.armor else 1.0)
 			if u.type == "fieldgun" and e.armor:
@@ -838,10 +840,13 @@ func _step_gun(u: Unit) -> void:
 				best = n
 				pick = e
 		if not pick:
-			u.cd = 1.0
+			u.cd = .5
+			if not blind[u.side] and t > army.barrage_t + 32.0 and not by_side[u.side].any(func(o: Unit) -> bool: return o.alive and o.d.has("sight") and (o.type == "scout" or o.home_state == "sneak" or o.home_state == "lurk")):
+				blind[u.side] = true
+				ev("blind", {s = u.side})
 			return
 		at = pick.p + Vector2(sin(pick.yaw), cos(pick.yaw)) * pick.moving * d.flight * .7
-		spread = (1.2 + u.p.distance_to(at) * .05) * (.55 if pick.marked_until > t else 1.0)
+		spread = (1.2 + u.p.distance_to(at) * .05) * .55
 	at += Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * spread
 	u.cd = d.cd * rush * rng.randf_range(.9, 1.15)
 	u.yaw = atan2(at.x - u.p.x, at.y - u.p.y)

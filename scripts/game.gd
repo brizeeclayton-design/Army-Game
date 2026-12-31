@@ -343,7 +343,7 @@ func _shop() -> void:
 			list.add_child(grid)
 		grid.add_child(_card(t, d))
 	hud.info = Look.label("Point at a unit to see what it does.", 17, Look.INK, null, true)
-	hud.info.custom_minimum_size.y = 48
+	hud.info.custom_minimum_size.y = 128
 	c.add_child(hud.info)
 	var r := Look.row(8); r.add_child(Look.button("Recruit for me", _auto_shop)); r.add_child(Look.button("Start over", _sell_all)); var go := Look.primary("Set up", _setup); go.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(go); c.add_child(r); _refresh_shop()
 func _card(t: String, d: Dictionary) -> Control:
@@ -352,6 +352,7 @@ func _card(t: String, d: Dictionary) -> Control:
 	var v := Look.col(2)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_child(Look.label(d.name, 18, Look.INK, Look.bold))
+	v.add_child(Look.label(d.role, 15, Look.DIM))
 	var q := Look.row(4)
 	q.add_child(Look.grow(Look.label("$%d" % d.cost, 18, Look.GOLD, Look.bold)))
 	var minus := Look.button("−", func() -> void: _hire(t, -1), 20); var n := Look.label("0", 20, Look.INK, Look.bold); n.custom_minimum_size.x = 24; n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; var plus := Look.button("+", func() -> void: _hire(t, 5 if Input.is_key_pressed(KEY_SHIFT) else 1), 20)
@@ -366,7 +367,13 @@ func _card(t: String, d: Dictionary) -> Control:
 	p.custom_minimum_size.x = 276
 	p.mouse_filter = Control.MOUSE_FILTER_PASS
 	hud.counts[t] = [n, minus, plus]
-	p.mouse_entered.connect(func() -> void: hud.info.text = "%s  Health %d, speed %s, range %d." % [d.blurb, d.hp, "slow" if d.spd < 1.2 else ("fast" if d.spd > 2.0 else "steady"), int(d.rng)]); return p
+	p.mouse_entered.connect(func() -> void: hud.info.text = _about(d)); return p
+## What a unit is for and how it fights, in words, for the shop and the setup buttons.
+func _about(d: Dictionary) -> String:
+	var s := "%s: %s. %s\nHealth %d" % [d.name, d.role.to_lower(), d.blurb, d.hp]
+	if d.spd > 0.0:
+		s += ", speed %s" % ("slow" if d.spd < 1.2 else ("fast" if d.spd > 2.0 else "steady"))
+	return s + (", range %d." % int(d.rng) if d.rng > 2.0 else ".")
 func _hire(t: String, n: int) -> void:
 	var a := armies[side]
 	var c: int = Defs.UNITS[t].cost
@@ -449,7 +456,7 @@ func _build_dock() -> void:
 	c.add_child(Look.primary("Ready" if state == "setup" or side == 0 and not vs_ai and _needs_report(1) else "To battle", _ready_up))
 	_refresh_dock()
 func _tool_button(box: Container, key: String, thumb: String, name_: String, right: String, tipx: String) -> void:
-	var b := Look.button("", func() -> void: plan.set_tool("" if plan.tool_ == key else key), 18, true); b.custom_minimum_size.y = 58; b.tooltip_text = tipx; var r := Look.row(8); r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); r.offset_left = 6; r.offset_right = -12; r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var b := Look.button("", func() -> void: plan.set_tool("" if plan.tool_ == key else key), 18, true); b.custom_minimum_size.y = 58; b.tooltip_text = Look.wrap(tipx); var r := Look.row(8); r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); r.offset_left = 6; r.offset_right = -12; r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if thumb:
 		r.add_child(thumbs.rect(thumb, side, 54))
 	else:
@@ -471,7 +478,7 @@ func _tab_place(box: Container, a: Army) -> void:
 	var any := false
 	for t: String in Defs.TROOPS:
 		if a.reserve.get(t, 0) > 0 or _placed(t):
-			_tool_button(box, "place:" + t, t, Defs.UNITS[t].name, "", Defs.UNITS[t].blurb)
+			_tool_button(box, "place:" + t, t, Defs.UNITS[t].name, "", _about(Defs.UNITS[t]))
 			any = true
 	_tool_button(box, "place:hq", "hq", "Command post", "Move", Defs.STRUCTS.hq.blurb)
 func _tab_build(box: Container) -> void:
@@ -481,7 +488,7 @@ func _tab_build(box: Container) -> void:
 		_tool_button(box, t, {"tunnel": "hatch", "pit": "leaves", "wire": "wire", "sandbag": "sandbag", "mine": "mine"}.get(t, ""), d.name, "$%d%s" % [d.cost, d.per], d.blurb)
 	for t: String in Defs.GUNS:
 		var d := Defs.info(t)
-		_tool_button(box, "place:" + t, t, d.name, "$%d" % d.cost, d.blurb)
+		_tool_button(box, "place:" + t, t, d.name, "$%d" % d.cost, _about(d))
 	_tool_button(box, "erase", "", "Remove", "Refund", "Click or drag over anything of yours to take it back.")
 func _tab_orders(box: Container, a: Army) -> void:
 	hud.picked = Look.label("", 20, Look.INK, Look.bold, true)
@@ -504,7 +511,7 @@ func _tab_orders(box: Container, a: Army) -> void:
 	box.add_child(Look.label("Whistles", 20, Look.INK, Look.bold))
 	for i in 2: whistles[i] = _time_row(box, ["First", "Second"][i], a.waves[i], 2, 170, _set_whistle.bind(i))
 	if a.has_guns():
-		box.add_child(_gap(2)); box.add_child(Look.label("Barrage", 20, Look.INK, Look.bold)); hud.barrage = Look.button("", func() -> void: plan.set_tool("barrage"), 18); hud.barrage.tooltip_text = "All your guns pound this spot for 32 seconds, then pick their own targets."; box.add_child(hud.barrage); _time_row(box, "Opens at", a.barrage_t, 0, 148, func(v: float) -> void: a.barrage_t = v)
+		box.add_child(_gap(2)); box.add_child(Look.label("Barrage", 20, Look.INK, Look.bold)); hud.barrage = Look.button("", func() -> void: plan.set_tool("barrage"), 18); hud.barrage.tooltip_text = "All your guns pound this spot for 32 seconds. After that they only fire at enemies your scouts or sneaking snipers can see."; box.add_child(hud.barrage); _time_row(box, "Opens at", a.barrage_t, 0, 148, func(v: float) -> void: a.barrage_t = v)
 	_on_picked()
 func _time_row(box: Container, name_: String, v: float, lo: float, hi: float, f: Callable) -> HSlider:
 	var r := Look.row(10); var n := Look.label(name_, 18); n.custom_minimum_size.x = 70; r.add_child(n); var s := HSlider.new(); s.min_value = lo; s.max_value = hi; s.step = 1; s.value = v; s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.size_flags_vertical = Control.SIZE_SHRINK_CENTER; s.custom_minimum_size.y = 28; s.focus_mode = Control.FOCUS_NONE; r.add_child(s); var l := Look.label(Look.clock(v), 20, Look.GOLD, Look.bold); l.custom_minimum_size.x = 44; r.add_child(l); box.add_child(r); s.value_changed.connect(func(x: float) -> void: l.text = Look.clock(x); f.call(x))
@@ -829,6 +836,8 @@ func _note(ev: Array[Dictionary]) -> void:
 			"whistle":
 				_feed("%s: over the top!" % Defs.SIDES[e.side].name, e.side)
 				rig.shake = .3
+			"blind":
+				_feed("%s guns have no one left to spot for them" % Defs.SIDES[e.s].short, e.s)
 			"spotted":
 				_feed("%s was spotted" % e.u.name, e.u.side)
 			"ruin":

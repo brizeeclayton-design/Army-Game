@@ -3,7 +3,7 @@ extends SceneTree
 ## godot --headless --path . -s tests/balance.gd -- 20
 func _init() -> void:
 	var args := OS.get_cmdline_user_args(); var count := int(args[0]) if args else 20
-	var wins := {}; var why := {}; var how := {}; var kill_by := {}; var night := {}; var lines := []; var worst := 0; var total := 0
+	var wins := {}; var why := {}; var how := {}; var quiet := 0; var kill_by := {}; var night := {}; var lines := []; var worst := 0; var total := 0
 	for i in count:
 		var t0 := Time.get_ticks_msec(); var map := BattleMap.new(i * 1013 + 5); var tm := Time.get_ticks_msec() - t0
 		var rng := RandomNumberGenerator.new(); rng.seed = i + 99; var cash := rng.randi_range(16, 34) * 25
@@ -23,6 +23,7 @@ func _init() -> void:
 			var a := Time.get_ticks_usec(); sim.tick(Defs.TICK); worst = maxi(worst, Time.get_ticks_usec() - a); ticks += 1
 			for s in 2: Computer.think(sim, s, mem[s], rng)
 			for e in sim.events:
+				if e.k == "blind": quiet += 1
 				if e.k == "die":
 					how[e.how] = how.get(e.how, 0) + 1
 					if e.src: kill_by[e.src.type] = kill_by.get(e.src.type, 0) + 1
@@ -30,5 +31,5 @@ func _init() -> void:
 		var ms := Time.get_ticks_msec() - t0; total += ms
 		wins[sim.over.winner] = wins.get(sim.over.winner, 0) + 1; why[sim.over.why] = why.get(sim.over.why, 0) + 1
 		lines.append("%s $%d %s->%s,%s score %s t=%d map %dms, %.2f ms/tick" % [map.biome.name, cash, n0, sim.by_side[0].filter(func(u): return u.alive).size(), sim.by_side[1].filter(func(u): return u.alive).size(), sim.over.score, sim.t, tm, float(ms) / ticks])
-	print("wins ", wins, "\nwhy ", why, "\nhow ", how, "\nkills by ", kill_by, "\nnight ", night, "\nworst tick us ", worst)
+	print("wins ", wins, "\nwhy ", why, "\nhow ", how, "\nkills by ", kill_by, "\nnight ", night, "\narmies whose guns lost every spotter ", quiet, "\nworst tick us ", worst)
 	print("\n".join(lines)); quit()

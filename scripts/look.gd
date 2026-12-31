@@ -114,3 +114,16 @@ static func panel(kid: Control, pad := 16, c := PANEL, a := .95) -> PanelContain
 static func clock(t: float) -> String:
 	var s := maxi(0, ceili(t))
 	return "%d:%02d" % [s / 60, s % 60]
+## Breaks long text into lines, because tooltips don't wrap by themselves.
+static func wrap(s: String, w := 52) -> String:
+	var out := PackedStringArray()
+	for para in s.split("\n"):
+		var line := ""
+		for word in para.split(" "):
+			if line and line.length() + word.length() >= w:
+				out.append(line)
+				line = word
+			else:
+				line += (" " if line else "") + word
+		out.append(line)
+	return "\n".join(out)

@@ -4,7 +4,7 @@ extends Node
 ## Both copies fight the same battle from the same seed and plans, so only plans, commands and
 ## clock ticks travel. That needs both copies to do the same arithmetic, hence the check in _hello.
 
-const VERSION := 2                    ## raise this whenever the rules, map or messages change
+const VERSION := 3                    ## raise this whenever the rules, map or messages change
 const SAVE := "user://settings.cfg"
 var g: Game
 var net: Net
