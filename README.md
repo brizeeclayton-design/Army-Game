@@ -23,3 +23,5 @@ After changing `models.gd` or `kit.gd`, run `godot --headless --path . -s tools/
 Automated battles: `godot --headless --path . -s tests/balance.gd -- 20`
 
 Fonts are Saira Stencil One and Barlow Semi Condensed, under the SIL Open Font License (see `assets/fonts`).
+
+Website: `site/` holds the public front page, served from the `website` branch at https://trench-line-game.onrender.com. Its unit list comes from `scripts/defs.gd`; `node site/build.js` rebuilds the page.

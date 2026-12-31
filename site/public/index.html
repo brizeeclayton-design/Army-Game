@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>
+// Old or shared invite links that land here go straight into the room.
+(function () { var r = new URLSearchParams(location.search).get("room"); if (r && /^[A-Za-z]{4}$/.test(r)) location.replace("https://trench-line.onrender.com/?room=" + r); }());
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trench Line: free WW1 toy soldier strategy game in your browser</title>
+<meta name="description" content="Buy a plastic army, dig trenches, send out scouts and watch the battle play out on a living room table. Free to play in your browser, alone or with a friend.">
+<link rel="canonical" href="https://trench-line-game.onrender.com/">
+<meta name="theme-color" content="#14170f">
+<link rel="icon" type="image/png" href="icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Trench Line">
+<meta property="og:title" content="Trench Line: free WW1 toy soldier strategy game in your browser">
+<meta property="og:description" content="Buy a plastic army, dig trenches, send out scouts and watch the battle play out on a living room table. Free to play in your browser, alone or with a friend.">
+<meta property="og:url" content="https://trench-line-game.onrender.com/">
+<meta property="og:image" content="https://trench-line-game.onrender.com/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="SairaStencilOne-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"VideoGame","name":"Trench Line","url":"https://trench-line-game.onrender.com/","image":"https://trench-line-game.onrender.com/img/share.jpg","description":"Buy a plastic army, dig trenches, send out scouts and watch the battle play out on a living room table. Free to play in your browser, alone or with a friend.","genre":["Strategy","Tactical wargame"],"gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","playMode":["SinglePlayer","MultiPlayer"],"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":2},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"}}]</script>
+</head>
+<body>
+<header class="hero">
+<video id="film" muted loop playsinline preload="metadata" poster="img/room.webp" aria-hidden="true" tabindex="-1"><source src="battle.mp4" type="video/mp4"></video>
+<div class="bar"><button class="hold" id="hold" type="button" hidden>Pause video</button><nav aria-label="Main"><a href="#round">How to play</a><a href="#units">Units</a><a href="#friend">Play a friend</a></nav></div>
+<div class="pitch">
+<h1>Trench Line</h1>
+<div class="say"><p>Two plastic armies, one table, three minutes to win it. A free WW1 strategy game you play in your browser.</p>
+<div class="go"><a class="play" href="https://trench-line.onrender.com/" data-play>Play now</a><a class="quiet" href="#round">How to play</a></div>
+<p class="note" data-note aria-live="polite">No download and no account.</p>
+<p class="note phone">You'll need a computer with a mouse to play.</p></div>
+</div>
+</header>
+<main>
+
+<section class="round" id="round">
+<div class="intro"><h2>How a round goes</h2><p class="lead">You're the general, and this is your table. You make every decision before the first shot, then find out if you were right.</p></div>
+<div class="walk">
+<ol>
+<li data-step="0"><h3>Read the ground</h3><p>Every round deals a new table of hills, mountains, ponds, woods and old trenches. Both armies get the same random budget, from $550 to $1,100.</p><img src="img/s-brief.webp" width="1600" height="900" alt="The round 1 card showing the budget each army gets" loading="lazy"></li>
+<li data-step="1"><h3>Hire your army</h3><p>Buy soldiers, horses and tanks. Point at any of them to read what they do. Keep some money back, because digging and big guns come out of the same purse. In a hurry? Press Recruit for me.</p><img src="img/s-shop.webp" width="1600" height="900" alt="The shop, with prices for each unit" loading="lazy"></li>
+<li data-step="2"><h3>Dig in</h3><p>Place your pieces on your side of the table. Then drag to dig trenches and tunnels, lay barbed wire and stack sandbags. Hide mines and spike pits where you think the enemy will walk.</p><img src="img/s-build.webp" width="1600" height="900" alt="Digging trenches and placing a mortar" loading="lazy"></li>
+<li data-step="3"><h3>Give orders</h3><p>Tell each group to hold, attack, flank left, flank right or sneak. Attackers go over the top on the first or second whistle, and you choose when each one blows. If you have big guns, pick a spot for them to pound.</p><img src="img/s-orders.webp" width="1600" height="900" alt="Drawing an attack route for five riflemen" loading="lazy"></li>
+<li data-step="4"><h3>Wait for the night report</h3><p>Before the battle, your sneaking scouts and snipers creep across in the dark. The ones who make it mark what they saw on your table, so you can change your orders and your barrage. Nobody can be moved now.</p><img src="img/s-report.webp" width="1600" height="900" alt="The night report, with enemy pieces the scouts saw shown in white" loading="lazy"></li>
+<li data-step="5"><h3>Press Fight</h3><p>Now it plays out for up to three minutes without you. Pause it, slow it to a quarter speed or run it eight times faster. Click a soldier to follow them, or let the camera find the worst of the fighting.</p><img src="img/s-battle.webp" width="1600" height="900" alt="The two armies fighting across the table" loading="lazy"></li>
+</ol>
+<div class="screen" aria-hidden="true"><img src="img/s-brief.webp" width="1600" height="900" alt="" loading="lazy" class="on"><img src="img/s-shop.webp" width="1600" height="900" alt="" loading="lazy"><img src="img/s-build.webp" width="1600" height="900" alt="" loading="lazy"><img src="img/s-orders.webp" width="1600" height="900" alt="" loading="lazy"><img src="img/s-report.webp" width="1600" height="900" alt="" loading="lazy"><img src="img/s-battle.webp" width="1600" height="900" alt="" loading="lazy"></div>
+</div>
+</section>
+
+<section class="blind" id="scouts">
+<div class="intro"><h2>Your guns can't see</h2>
+<p class="lead">Mortars, field guns and howitzers reach a long way, but after the barrage you aim, they only fire at enemies one of your scouts has in sight.</p></div>
+<div class="scroller" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on small screens"><svg viewBox="0 0 1056 464" role="img" aria-label="A scout stands ahead of a mortar and sees 11 paces around it. The mortar hits an enemy inside that circle. An enemy guard further back has a circle of 6 paces that kills any scout who enters.">
+<circle cx="464" cy="216" r="176" class="see"/>
+<circle cx="848" cy="240" r="96" class="stop"/>
+<path d="M128 288 Q 336 -96 536 272" class="shell"/>
+<circle cx="539.2" cy="281.6" r="13" class="hit"/>
+<image href="img/u-team-mortar.webp" x="63.6" y="210.0" width="96.8" height="118"/><image href="img/u-team-scout.webp" x="399.1" y="144.0" width="65.9" height="104"/><image href="img/u-team-mg.webp" x="534.2" y="212.0" width="83.7" height="100"/><image href="img/u-team-guard.webp" x="815.0" y="161.6" width="66.1" height="112"/>
+<g class="t"><text x="112" y="360">Your mortar</text><text x="112" y="384" class="s">fires 5 to 27 paces</text>
+<text x="464" y="419.2">Scout sees 11 paces</text><text x="464" y="443.2" class="s">anyone in this circle can be shelled</text>
+<text x="848" y="368">Guard kills within 6</text><text x="848" y="392" class="s">scouts and snipers never survive it</text></g>
+</svg></div>
+<div class="trio">
+<div><h3>Send a scout</h3><p>Order it to sneak and click where it should go. It reports what it finds the night before, then keeps spotting for your guns in the battle. A sniper can do this too, but only sees 7 paces.</p></div>
+<div><h3>Post a guard</h3><p>It never moves and only you can see its circle. Stand it next to whatever the enemy most wants to look at: your guns, your officers or your command post.</p></div>
+<div><h3>Go around</h3><p>Hold Shift and click to give a scout several stops, and take the long way round. If your scout is killed, the night report tells you a guard did it, so you know roughly where one is standing.</p></div>
+</div>
+</section>
+
+<section class="units" id="units">
+<div class="intro"><h2>Pick your soldiers</h2><p class="lead">All 18 pieces, with their prices. The table is 72 paces long.</p></div>
+<div class="group"><h3>Infantry</h3><p>The bulk of your army.</p></div>
+<ul class="grid"><li class="unit">
+<div class="plate"><img src="img/u-rifle.webp" width="295" height="420" alt="Rifleman miniature" loading="lazy"></div>
+<h4>Rifleman <span class="price">$10</span></h4>
+<p class="role">Front-line infantry</p>
+<p>Shoots at medium range and fights with the bayonet up close. Good at everything, best at nothing. Bring plenty to attack or to hold trenches. Can't hurt tanks.</p>
+<p class="stats">Health 100. Reach 17 paces.</p>
+</li>
+<li class="unit">
+<div class="plate"><img src="img/u-grenadier.webp" width="309" height="420" alt="Grenadier miniature" loading="lazy"></div>
+<h4>Grenadier <span class="price">$20</span></h4>
+<p class="role">Trench breaker</p>
+<p>Fires grenades in a high arc, so they drop on troops in trenches that bullets can't reach. Each blast hits everyone close together. Slow to reload and weak within 3 paces.</p>
+<p class="stats">Health 105. Reach 12 paces.</p>
+</li>
+<li class="unit">
+<div class="plate"><img src="img/u-raider.webp" width="269" height="420" alt="Trench raider miniature" loading="lazy"></div>
+<h4>Trench raider <span class="price">$18</span></h4>
+<p class="role">Close-quarters attacker</p>
+<p>Runs fast, throws bombs into trenches from 7 paces, then clears them with a submachine gun and club. Deadly up close, harmless at long range. Send them at a trench, not across open ground.</p>
+<p class="stats">Health 115. Reach 8.5 paces.</p>
+</li>
+<li class="unit">
+<div class="plate"><img src="img/u-lmg.webp" width="286" height="420" alt="Light gunner miniature" loading="lazy"></div>
+<h4>Light gunner <span class="price">$26</span></h4>
+<p class="role">Moving fire support</p>
+<p>Fires long bursts that pin enemies down, so they move slowly and shoot badly. Light enough to attack with your riflemen. Each bullet does little damage.</p>
+<p class="stats">Health 110. Reach 15 paces.</p>
+</li>
+<li class="unit">
+<div class="plate"><img src="img/u-mg.webp" width="330" height="407" alt="Machine gun crew miniature" loading="lazy"></div>
+<h4>Machine gun crew <span class="price">$40</span></h4>
+<p class="role">Defensive gun</p>
+<p>Pours out bullets over a long range, killing and pinning anyone in the open. Moves very slowly and can't fight hand to hand, so put it in a trench facing where the enemy will come.</p>
+<p class="stats">Health 140. Reach 20 paces.</p>
+</li></ul>
+<div class="group"><h3>Specialists</h3><p>One job each, done very well.</p></div>
+<ul class="grid"><li class="unit">
+<div class="plate"><img src="img/u-scout.webp" width="273" height="420" alt="Scout miniature" loading="lazy"></div>
+<h4>Scout <span class="price">$14</span></h4>
+<p class="role">Spotter for your guns</p>
+<p>Mortars, field guns and howitzers can only aim at enemies a scout sees within 11 paces. Order Sneak to slip past the enemy and report what is there the night before. Your troops also hit spotted enemies more often. Disarms most traps. Weak in a fight, and guards kill it on sight.</p>
+<p class="stats">Health 75. Reach 9 paces.</p>
+</li>
+<li class="unit">
+<div class="plate"><img src="img/u-sniper.webp" width="326" height="392" alt="Sniper miniature" loading="lazy"></div>
+<h4>Sniper <span class="price">$30</span></h4>
+<p class="role">Long-range killer</p>
+<p>Longest reach of any soldier, and one hit kills or nearly kills a soldier. Aims first for officers, then machine gunners and snipers. Order Sneak and it also spots for your guns, but only within 7 paces. Slow to reload. Enemy guards kill it up close.</p>
+<p class="stats">Health 70. Reach 27 paces.</p>
+</li>
+<li class="unit">
+<div class="plate"><img src="img/u-guard.webp" width="248" height="420" alt="Guard miniature" loading="lazy"></div>
+<h4>Guard <span class="price">$35</span></h4>
+<p class="role">Stops scouts and snipers</p>
+<p>Reveals and kills any enemy scout or sniper that comes inside its circle, at night and in battle. The circle reaches 6 paces and only you can see it. Stays where you put it, so place it beside your guns, officers or command post. An average shot against anyone else.</p>
+<p class="stats">Health 110. Reach 8 paces.</p>
+</li>
+<li class="unit">
+<div class="plate"><img src="img/u-engineer.webp" width="250" height="420" alt="Engineer miniature" loading="lazy"></div>
+<h4>Engineer <span class="price">$16</span></h4>
+<p class="role">Path clearer</p>
+<p>Cuts through barbed wire in about 2 seconds and disarms most mines and pits it reaches. Send some with the first whistle so the others aren't stuck. An average shot.</p>
+<p class="stats">Health 105. Reach 12 paces.</p>
+</li>
+<li class="unit">
+<div class="plate"><img src="img/u-flamer.webp" width="303" height="420" alt="Flamethrower miniature" loading="lazy"></div>
+<h4>Flamethrower <span class="price">$30</span></h4>
+<p class="role">Trench burner</p>
+<p>Its flames never miss and ignore cover, so it empties trenches fast. It has to get within 4 paces, and bursts into flame when killed, burning anyone beside it.</p>
+<p class="stats">Health 130. Reach 4.6 paces.</p>
+</li>
+<li class="unit">
+<div class="plate"><img src="img/u-antitank.webp" width="352" height="350" alt="Anti-tank rifle miniature" loading="lazy"></div>
+<h4>Anti-tank rifle <span class="price">$24</span></h4>
+<p class="role">Tank killer</p>
+<p>The only soldier whose bullets go through armor. Aims at tanks first. Slow to fire and weaker against infantry, so buy it when you expect tanks.</p>
+<p class="stats">Health 105. Reach 19 paces.</p>
+</li>
+<li class="unit">
+<div class="plate"><img src="img/u-officer.webp" width="220" height="420" alt="Officer miniature" loading="lazy"></div>
+<h4>Officer <span class="price">$32</span></h4>
+<p class="role">Leader</p>
+<p>Soldiers within 7 paces hit about a fifth more often and recover their nerve faster, so fewer run away. If the officer dies, those closest lose heart. Keep it near the fight but not in front.</p>
+<p class="stats">Health 100. Reach 9 paces.</p>
+</li></ul>
+<div class="group"><h3>Heavy</h3><p>Expensive, and worth protecting.</p></div>
+<ul class="grid"><li class="unit">
+<div class="plate"><img src="img/u-cavalry.webp" width="221" height="420" alt="Cavalry miniature" loading="lazy"></div>
+<h4>Cavalry <span class="price">$28</span></h4>
+<p class="role">Fast charger</p>
+<p>The fastest unit. Rides down infantry and gun crews with a sword and has no gun. Barbed wire stops it almost dead, it can't cross water, and it can barely scratch tanks. Best sent round the flanks.</p>
+<p class="stats">Health 150.</p>
+</li>
+<li class="unit">
+<div class="plate"><img src="img/u-lighttank.webp" width="402" height="354" alt="Light tank miniature" loading="lazy"></div>
+<h4>Light tank <span class="price">$80</span></h4>
+<p class="role">Fast armor</p>
+<p>Fires small explosive shells while bullets bounce off. Crushes wire and trees and keeps up with infantry. Watch for anti-tank rifles, mines and field guns.</p>
+<p class="stats">Health 480. Reach 13 paces.</p>
+</li>
+<li class="unit">
+<div class="plate"><img src="img/u-tank.webp" width="420" height="320" alt="Heavy tank miniature" loading="lazy"></div>
+<h4>Heavy tank <span class="price">$130</span></h4>
+<p class="role">Heavy breakthrough</p>
+<p>The toughest unit, with twice the health of a light tank and harder-hitting shells. Crushes wire and leads an attack through the line. Very slow. Watch for anti-tank rifles, mines and field guns.</p>
+<p class="stats">Health 950. Reach 16 paces.</p>
+</li></ul>
+<div class="group"><h3>Guns</h3><p>Bought while you dig in, not in the shop.</p></div>
+<ul class="grid"><li class="unit">
+<div class="plate"><img src="img/u-mortar.webp" width="372" height="420" alt="Trench mortar miniature" loading="lazy"></div>
+<h4>Trench mortar <span class="price">$35</span></h4>
+<p class="role">Short-range gun</p>
+<p>Drops shells on troops 5 to 27 paces away and reloads quickly. Can't move. Only fires at enemies your scouts or sneaking snipers spot, apart from the barrage you aim.</p>
+<p class="stats">Health 130. Reach 5 to 27 paces.</p>
+</li>
+<li class="unit">
+<div class="plate"><img src="img/u-fieldgun.webp" width="368" height="366" alt="Field gun miniature" loading="lazy"></div>
+<h4>Field gun <span class="price">$50</span></h4>
+<p class="role">Tank-hunting gun</p>
+<p>Fast, flat shells that hit tanks extra hard, and it aims at tanks first. Reaches 7 to 45 paces. Can't move. Only fires at enemies your scouts or sneaking snipers spot, apart from the barrage you aim.</p>
+<p class="stats">Health 170. Reach 7 to 45 paces.</p>
+</li>
+<li class="unit">
+<div class="plate"><img src="img/u-howitzer.webp" width="376" height="370" alt="Howitzer miniature" loading="lazy"></div>
+<h4>Howitzer <span class="price">$70</span></h4>
+<p class="role">Heavy long-range gun</p>
+<p>The biggest blast in the game, and it reaches the whole table except the nearest 10 paces. Slow to reload and can't move. Only fires at enemies your scouts or sneaking snipers spot, apart from the barrage you aim.</p>
+<p class="stats">Health 190. Reach 10 to 72 paces.</p>
+</li></ul>
+</section>
+
+<section class="dig" id="dig">
+<div class="intro"><h2>Shape the field</h2><p class="lead">Whatever you don't spend on troops pays for these.</p></div>
+<ul class="works"><li><div class="ico"><svg viewBox="0 0 90 60" aria-hidden="true"><path d="M4 14h20l8 32h26l8-32h20" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/></svg></div><div><h3>Trench <span class="price">$1 per step</span></h3><p>Drag to dig. The best cover on the field.</p></div></li><li><div class="ico"><img src="img/u-hatch.webp" width="410" height="366" alt="" loading="lazy"></div><div><h3>Tunnel <span class="price">$3 per step</span></h3><p>Drag from your side into no man's land. Attackers near the entrance use it unseen.</p></div></li><li><div class="ico"><img src="img/u-wire.webp" width="420" height="418" alt="" loading="lazy"></div><div><h3>Barbed wire <span class="price">$3 per coil</span></h3><p>Drag to lay. Holds infantry in the open and stops horses.</p></div></li><li><div class="ico"><img src="img/u-sandbag.webp" width="390" height="368" alt="" loading="lazy"></div><div><h3>Sandbags <span class="price">$2 per stack</span></h3><p>Drag to stack. Good cover where you can't dig.</p></div></li><li><div class="ico"><img src="img/u-mine.webp" width="420" height="238" alt="" loading="lazy"></div><div><h3>Land mine <span class="price">$6</span></h3><p>Goes off under the first enemy to step on it.</p></div></li><li><div class="ico"><img src="img/u-leaves.webp" width="420" height="167" alt="" loading="lazy"></div><div><h3>Spike pit <span class="price">$6</span></h3><p>Hidden under leaves. Swallows two soldiers or one horse.</p></div></li></ul>
+</section>
+
+<section class="win" id="win">
+<div><img src="img/u-hq.webp" width="350" height="391" alt="A command post miniature with a flag" loading="lazy"></div>
+<div><h2>How you win</h2>
+<p class="lead">Each army has one command post. Destroy it, or crowd it with more soldiers than the enemy has there until it's captured, and the round is yours on the spot.</p>
+<p>Wiping out the whole enemy army wins too. If three minutes pass first, points decide it. You score for what you destroyed, and for every soldier standing past the middle of the table. Play one round, best of three or best of five.</p></div>
+</section>
+
+<section class="friend" id="friend">
+<div class="intro"><h2>Play a friend</h2></div>
+<div class="ways">
+<div><h3>Online</h3><ol><li>Open the game and press <b>Play online</b>, then <b>Create a room</b>.</li><li>Press <b>Copy invite link</b> and send it to your friend.</li><li>The match starts when they open it. You each plan in secret on your own screen, then watch the same battle.</li></ol></div>
+<div><h3>On one computer</h3><p>Press <b>Two players</b>. One of you looks away while the other plans, and the game tells you when to swap seats.</p><h3>On your own</h3><p>Press <b>Play against the computer</b>. It gets the same budget you do.</p></div>
+</div>
+</section>
+
+<section class="keys" id="controls">
+<h2>Controls</h2>
+<dl>
+<div><dt>Scroll</dt><dd>Zoom</dd></div><div><dt>Right-drag or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Move around the table</dd></div>
+<div><dt>Middle-drag or <kbd>Q</kbd><kbd>E</kbd></dt><dd>Turn the view</dd></div><div><dt><kbd>Space</kbd></dt><dd>Pause the battle</dd></div>
+<div><dt><kbd>[</kbd><kbd>]</kbd></dt><dd>Slower, faster</dd></div><div><dt><kbd>M</kbd></dt><dd>Sound on or off</dd></div>
+<div><dt><kbd>G</kbd></dt><dd>Faster, simpler graphics</dd></div><div><dt><kbd>Esc</kbd></dt><dd>Menu</dd></div>
+</dl>
+</section>
+
+<section class="last">
+<h2>The table is set</h2>
+<a class="play" href="https://trench-line.onrender.com/" data-play>Play now</a>
+<p class="note" data-note aria-live="polite">Free, in your browser.</p>
+<p class="note phone">You'll need a computer with a mouse to play.</p>
+</section>
+</main>
+<footer><p>Trench Line is made with Godot. Fonts: Saira Stencil One and Barlow Semi Condensed, under the <a href="OFL-Saira.txt">SIL Open</a> <a href="OFL-Barlow.txt">Font License</a>.</p></footer>
+<script src="site.js"></script>
+</body>
+</html>

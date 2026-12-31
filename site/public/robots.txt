@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://trench-line-game.onrender.com/sitemap.xml
