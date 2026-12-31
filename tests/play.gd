@@ -228,7 +228,7 @@ func _go() -> void:
 	await wait(60 * 9)
 	await shot("battle41")
 	var s := g.sim
-	ok(g.hud.powers0.size() == 3 and not Defs.POWERS.has("barrage"), "three powers, no barrage")
+	ok(g.hud.powers0.size() == 2 and Defs.POWERS.keys() == ["smoke", "rally"], "only smoke and rally")
 	g._arm(0, "smoke")
 	await click(Vector2(2, 0))
 	ok(s.favor[0] < 85.0, "smoke used")

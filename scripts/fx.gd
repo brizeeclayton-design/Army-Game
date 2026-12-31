@@ -160,19 +160,6 @@ func boom(p: Vector3, r: float, kind: String, wet: bool) -> void:
 		var q := add(0, p + Vector3(cos(a) * .3, .15, sin(a) * .3), Vector3(cos(a), .06, sin(a)) * k * 3.0, .8, k * .1, k * .3, Color(.36, .29, .22))
 		q.drag = 4.0
 
-func bolt(p: Vector3) -> void:
-	var at := p + Vector3(randf_range(-6, 6), 46, randf_range(-6, 6))
-	for i in 15:
-		var n := at.lerp(p, (i + 1.0) / 15.0) + (rnd(1.6) if i < 14 else Vector3.ZERO)
-		var d := n - at
-		var q := add(3, (at + n) * .5, Vector3.ZERO, .42, 1, 1, Color.WHITE)
-		q.b = Basis.looking_at(d.normalized()) * Basis.from_scale(Vector3(6, 6, d.length()))
-		if i % 2:
-			add(1, n, Vector3.ZERO, .4, 1.6, .4, Color(.55, .7, 1.0) * 1.6)
-		at = n
-	add(1, p + Vector3(0, 1, 0), Vector3.ZERO, .5, 9, 3, Color(.6, .75, 1.0) * 2.0)
-	lamp(p + Vector3(0, 4, 0), 30.0)
-
 func step(dt: float) -> void:
 	for l in lamps:
 		l.light_energy *= exp(-dt * 7.0)

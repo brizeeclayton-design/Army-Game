@@ -390,14 +390,10 @@ func show_army(a: Army, drop := false) -> void:
 	if a.hq != Vector2.INF:
 		var q := add_piece("hq", a.side, a.hq, 5.0 if drop else 0.0)
 		q.plan = {hq = true}
-	for s in a.structs:
-		add_piece(s.type, a.side, s.p, 4.0 if drop else 0.0).plan = s
 	for u in a.units:
 		add_piece(u.type, a.side, u.get("start", u.p), 3.0 + randf() * 3.0 if drop else 0.0).plan = u
 	for u in a.intel.units:
 		add_piece(u.type, 1 - a.side, u.p).ghost = true
-	for s in a.intel.structs:
-		add_piece(s.type, 1 - a.side, s.p).ghost = true
 	if a.intel.has("hq"):
 		add_piece("hq", 1 - a.side, a.intel.hq).ghost = true
 	rebuild_props(a)
@@ -580,12 +576,6 @@ func consume(events: Array[Dictionary]) -> void:
 					if q.side == e.side and q.ref is BattleSim.Unit and q.ref.go:
 						q.v.y += 3.5 + randf()
 						q.vp += 2
-			"bolt":
-				var p := at(e.p)
-				fx.bolt(p)
-				_heard(p, "thunder", 7)
-				if rig:
-					rig.shake = 1.3 * shake_scale
 			"power":
 				if e.key == "smoke":
 					for i in 50:

@@ -123,8 +123,6 @@ func _init(m: BattleMap, a: Array[Army], s: int) -> void:
 		buckets[i] = []
 	for army in a:
 		hq[army.side] = add_struct("hq", army.side, army.hq)
-		for st in army.structs:
-			add_struct(st.type, army.side, st.p)
 		for w in army.wire:
 			var o := {p = w.p, a = w.a, side = army.side, hp = 1.0}
 			wire.append(o)
@@ -962,7 +960,4 @@ func power(s: int, key: String, p: Vector2) -> bool:
 					if u.state == "rout":
 						u.state = u.home_state
 						u.path = PackedVector2Array()
-		"wrath":
-			ev("bolt", {p = p})
-			explode(p, d.r, 330.0, s, "bolt", null)
 	return true

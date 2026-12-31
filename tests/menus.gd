@@ -13,6 +13,26 @@ func _go() -> void:
 	await press("Place the rest")
 	var a := g.armies[0]
 	var n := a.units.size()
+	# there is one command post, and placing it again moves it
+	await wait(60)
+	var posts := func() -> Array: return g.view.pieces.filter(func(q): return q.type == "hq" and q != g.plan.hand)
+	var was := a.hq
+	var money := a.money
+	var spots: Array[Vector2] = []
+	for x in range(-31, -12, 3):
+		for z in range(-15, 16, 5):
+			var p := Vector2(x, z)
+			if a.is_free(g.map, p, 1.6, "hq") and not g.map.in_trench(p) and p.distance_to(was) > 4.0 and spots.size() < 3: spots.append(p)
+	for p in spots:
+		await press("Command post")
+		await click(p)
+		await wait(20)
+		ok(posts.call().size() == 1 and a.hq.distance_to(p) < .5, "placing the command post moves the only one (%d on the table)" % posts.call().size())
+		ok(g.plan.tool_ == "", "command post tool put away after one use")
+		g.plan.set_tool("")
+	ok(spots.size() == 3 and a.money == money, "three places tried, for free")
+	for p in spots: await press("Undo")
+	ok(posts.call().size() == 1 and a.hq == was, "undo puts the command post back")
 	await press("Orders")
 	await press("Whole army")
 	await press("Hold")
@@ -34,6 +54,7 @@ func _go() -> void:
 	if g.state == "report": await press("To battle")
 	await press("Fight")
 	await wait(60)
+	ok(g.sim.structs.size() == 2, "one command post each in battle")
 	# Esc opens the menu, Esc again closes it
 	var esc := InputEventKey.new(); esc.keycode = KEY_ESCAPE; esc.pressed = true
 	root.push_input(esc, true); await wait(3)

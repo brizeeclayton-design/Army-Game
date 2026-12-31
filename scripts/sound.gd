@@ -13,7 +13,7 @@ const GAP := {"rifle": 60, "mg": 70, "boom": 90, "pop": 80, "clack": 60, "flame"
 
 func _ready() -> void:
 	_buses()
-	for n in ["rifle", "mg", "boom", "pop", "clack", "cannon", "whistle", "flame", "thunder", "bugle", "coin", "dig", "tick"]:
+	for n in ["rifle", "mg", "boom", "pop", "clack", "cannon", "whistle", "flame", "bugle", "coin", "dig", "tick"]:
 		streams[n] = load("res://assets/sfx/%s.wav" % n)
 		if OS.has_feature("web"): # hand it to the browser now, so the first shot doesn't wait for it
 			AudioServer.register_stream_as_sample(streams[n])

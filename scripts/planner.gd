@@ -65,7 +65,7 @@ func set_tool(t: String) -> void:
 	changed.emit()
 
 func snapshot() -> void:
-	undo.append({money = army.money, reserve = army.reserve.duplicate(), hq = army.hq, units = army.units.duplicate(true), structs = army.structs.duplicate(true), stamps = army.stamps.duplicate(), wire = army.wire.duplicate(true), bags = army.bags.duplicate(true), traps = army.traps.duplicate(true), tunnels = army.tunnels.duplicate(true)})
+	undo.append({money = army.money, reserve = army.reserve.duplicate(), hq = army.hq, units = army.units.duplicate(true), stamps = army.stamps.duplicate(), wire = army.wire.duplicate(true), bags = army.bags.duplicate(true), traps = army.traps.duplicate(true), tunnels = army.tunnels.duplicate(true)})
 	if undo.size() > 60:
 		undo.pop_front()
 func step_back() -> void:
@@ -311,9 +311,7 @@ func _land() -> void:
 	var spots: Array[Vector2] = []
 	var lifted: Array = []
 	var old_units := army.units
-	var old_structs := army.structs
 	army.units = army.units.filter(func(u: Dictionary) -> bool: return not ids.any(func(o: Dictionary) -> bool: return is_same(o, u)))
-	army.structs = army.structs.filter(func(u: Dictionary) -> bool: return not ids.any(func(o: Dictionary) -> bool: return is_same(o, u)))
 	for m: Array in moving:
 		var t: String = m[0].type
 		var d := Defs.info(t)
@@ -329,7 +327,6 @@ func _land() -> void:
 			ok = false
 		spots.append(p)
 	army.units = old_units
-	army.structs = old_structs
 	for i in moving.size():
 		var q: TableView.Piece = moving[i][0]
 		if ok:
@@ -352,6 +349,17 @@ func _drop() -> void:
 		said.emit("It can't stand there. Look for open ground on your side." if t in Defs.TROOPS else "Guns and the command post need flat, open ground on your side.")
 		return
 	snapshot()
+	if t == "hq": # there is only ever one, so this moves it
+		army.hq = mouse
+		for q in view.pieces:
+			if q.plan.has("hq"):
+				q.goal = view.at(mouse)
+				q.p = hand.p
+				q.lift = hand.p.y - q.goal.y
+				q.v.y = -2.0
+		set_tool("")
+		sound.click("clack", .9)
+		return
 	var o := {}
 	if t in Defs.TROOPS:
 		if army.reserve.get(t, 0) < 1:
@@ -360,11 +368,7 @@ func _drop() -> void:
 		army.reserve[t] -= 1
 		o = army.add_unit(t, mouse)
 	elif _pay(Defs.info(t).cost):
-		if t in Defs.GUNS:
-			o = army.add_unit(t, mouse)
-		else:
-			o = {type = t, p = mouse}
-			army.structs.append(o)
+		o = army.add_unit(t, mouse)
 	else:
 		undo.pop_back()
 		return
@@ -407,7 +411,7 @@ func _take(o: Dictionary, q: TableView.Piece) -> void:
 		army.reserve[o.type] = army.reserve.get(o.type, 0) + 1
 	else:
 		army.money += Defs.info(o.type).cost
-	army.units = army.units.filter(func(u: Dictionary) -> bool: return not is_same(u, o)); army.structs = army.structs.filter(func(u: Dictionary) -> bool: return not is_same(u, o)); picked.emit(); changed.emit()
+	army.units = army.units.filter(func(u: Dictionary) -> bool: return not is_same(u, o)); picked.emit(); changed.emit()
 func remove_selected() -> void:
 	if selection.is_empty():
 		return

@@ -5,7 +5,6 @@ uniform float strength = 1.0;
 uniform float focus = .54;
 uniform float band = .2;
 uniform float grit = 0.0;
-uniform vec4 flash : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void fragment() {
 	float d = abs(SCREEN_UV.y - focus), k = smoothstep(band, .56, d) * strength;
@@ -18,5 +17,5 @@ void fragment() {
 	vec2 v = SCREEN_UV - .5; float g = dot(c, vec3(.3, .59, .11));
 	c = mix(c, vec3(g) * vec3(1.04, 1.0, .93), grit * .26); c = mix(c, c * c * (3.0 - 2.0 * c), grit * .16);
 	c *= 1.0 - dot(v, v) * mix(.5, .8, grit); c += (h(FRAGCOORD.xy + fract(TIME) * 91.0) - .5) * mix(.01, .024, grit);
-	COLOR = vec4(mix(c, flash.rgb, flash.a), 1.0);
+	COLOR = vec4(c, 1.0);
 }

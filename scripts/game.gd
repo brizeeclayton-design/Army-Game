@@ -149,7 +149,7 @@ func _title() -> void:
 	c.add_child(r)
 	var p := Look.row(8)
 	p.add_child(Look.grow(Look.label("Powers from above", 19)))
-	var pb := Look.button("On" if powers_on else "Off", func() -> void: pass, 17, true); pb.button_pressed = powers_on; pb.toggled.connect(func(on: bool) -> void: powers_on = on; pb.text = "On" if on else "Off"); pb.tooltip_text = "Lets each player call down smoke, rallies and lightning while watching the battle.\nOff means you only watch."; p.add_child(pb); c.add_child(p)
+	var pb := Look.button("On" if powers_on else "Off", func() -> void: pass, 17, true); pb.button_pressed = powers_on; pb.toggled.connect(func(on: bool) -> void: powers_on = on; pb.text = "On" if on else "Off"); pb.tooltip_text = "Lets each player call down smoke and rallies while watching the battle.\nOff means you only watch."; p.add_child(pb); c.add_child(p)
 	c.add_child(_volume("Volume", "Master"))
 	c.add_child(_volume("Battle sounds", "Battle"))
 	if not Online.web():
@@ -820,8 +820,6 @@ func _note(ev: Array[Dictionary]) -> void:
 		match e.k:
 			"boom":
 				heat += Vector3(e.p.x, e.p.y, 1.0) * e.r * .4
-			"bolt":
-				air.flash = .55
 			"die":
 				heat += Vector3(e.u.p.x, e.u.p.y, 1.0) * 2.0
 				if e.u.type == "officer" or e.u.armor or e.u.gun:

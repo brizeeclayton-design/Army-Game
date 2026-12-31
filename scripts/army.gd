@@ -6,9 +6,8 @@ var side := 0
 var money := 0
 var budget := 0
 var reserve := {}                    ## type -> how many are bought but not yet on the table
-var hq := Vector2.INF
+var hq := Vector2.INF               ## the one command post
 var units: Array[Dictionary] = []    ## {type, p, order, wave, points}
-var structs: Array[Dictionary] = []  ## {type, p}
 var stamps: Array[Vector2] = []
 var wire: Array[Dictionary] = []     ## {p, a}
 var bags: Array[Dictionary] = []     ## {p, a}
@@ -17,7 +16,7 @@ var tunnels: Array[Dictionary] = []  ## {a, b, cost}
 var waves: Array[float] = [18.0, 65.0]
 var barrage := Vector2.INF
 var barrage_t := 6.0
-var intel := {units = [], structs = [], stamps = [], wire = [], traps = [], lines = [], paths = []}
+var intel := {units = [], stamps = [], wire = [], traps = [], lines = [], paths = []}
 
 func _init(s: int, cash: int) -> void:
 	side = s
@@ -96,9 +95,6 @@ func is_free(map: BattleMap, p: Vector2, r: float, ignore: Variant = null) -> bo
 		return false
 	for u in units:
 		if not is_same(u, ignore) and p.distance_to(u.p) < Defs.UNITS[u.type].r + r + .05:
-			return false
-	for s in structs:
-		if not is_same(s, ignore) and p.distance_to(s.p) < Defs.STRUCTS[s.type].r + r + .05:
 			return false
 	return ignore is String or hq == Vector2.INF or p.distance_to(hq) > 1.5 + r + .05
 

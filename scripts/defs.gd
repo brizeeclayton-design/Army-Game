@@ -37,7 +37,7 @@ const TROOPS := ["rifle", "grenadier", "raider", "lmg", "mg", "scout", "sniper",
 const GUNS := ["mortar", "fieldgun", "howitzer"]
 
 const STRUCTS := {
-	"hq": {name = "Command post", cost = 0, hp = 600, r = 1.5, blurb = "Lose it and you lose the battle. Moving it is free."},
+	"hq": {name = "Command post", cost = 0, hp = 600, r = 1.5, blurb = "Lose it and you lose the battle. You have one, and moving it is free."},
 }
 const WORKS := {
 	"trench": {name = "Trench", cost = 1, per = " per step", blurb = "Drag to dig. The best cover on the field."},
@@ -50,7 +50,6 @@ const WORKS := {
 const POWERS := {
 	"smoke": {name = "Smoke", cost = 20, r = 5.5, blurb = "Hides an advance for 16 seconds"},
 	"rally": {name = "Rally", cost = 25, r = 6.5, blurb = "Heals your troops and steels their nerve"},
-	"wrath": {name = "Wrath", cost = 65, r = 2.8, blurb = "Lightning, straight from your hand"},
 }
 const SIDES := [
 	{name = "Green Army", short = "Green", color = Color("86ad52"), ui = Color("9ed164")},

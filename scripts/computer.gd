@@ -160,12 +160,6 @@ static func think(sim: BattleSim, side: int, mem: Dictionary, rng: RandomNumberG
 				n = v
 				best = u
 		return [n, best]
-	var any := func(_u: BattleSim.Unit) -> bool: return true
-	if f > 70.0 and rng.randf() < .4:
-		var c: Array = crowd.call(1 - side, 2.8, any)
-		if c[0] >= 4.0:
-			sim.power(side, "wrath", c[1].p)
-			return
 	if f > 30.0:
 		var c: Array = crowd.call(side, 6.0, func(u: BattleSim.Unit) -> bool: return u.hp < u.maxhp * .6 or u.state == "rout")
 		if c[0] >= 3.0:

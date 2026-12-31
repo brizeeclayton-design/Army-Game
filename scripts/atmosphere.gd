@@ -7,7 +7,6 @@ var env: Environment
 var lens: ShaderMaterial
 var grit := 0.0
 var grit_goal := 0.0
-var flash := 0.0
 
 func _ready() -> void:
 	key = DirectionalLight3D.new()
@@ -71,8 +70,6 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	grit = move_toward(grit, grit_goal, dt * .6)
-	flash = maxf(0.0, flash - dt * 4.0)
 	lens.set_shader_parameter("grit", grit)
-	lens.set_shader_parameter("flash", Color(.8, .88, 1.0, flash))
 	key.light_energy = lerpf(1.55, 1.25, grit)
 	key.light_color = Color(1.0, .86, .66).lerp(Color(1.0, .74, .5), grit)

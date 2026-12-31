@@ -57,7 +57,7 @@ static func run(map: BattleMap, armies: Array[Army], s: int) -> void:
 			y.u.start = y.trail[-1]
 	for a in armies:
 		var i: Dictionary = a.intel
-		var n: int = i.units.size() + i.structs.size()
+		var n: int = i.units.size()
 		if spies.any(func(y: Dictionary) -> bool: return y.army == a):
 			var guns: int = i.units.filter(func(u: Dictionary) -> bool: return Defs.UNITS[u.type].has("gun")).size()
 			var mgs: int = i.units.filter(func(u: Dictionary) -> bool: return u.type == "mg").size()
@@ -70,9 +70,6 @@ static func _look(map: BattleMap, y: Dictionary, p: Vector2) -> void:
 	for u in foe.units:
 		if u.order != Defs.Order.SNEAK and p.distance_to(u.p) < sight and not _has(i.units, u):
 			i.units.append(u)
-	for s in foe.structs:
-		if p.distance_to(s.p) < sight + 1.0 and not _has(i.structs, s):
-			i.structs.append(s)
 	if p.distance_to(foe.hq) < sight + 1.0 and not i.has("hq"):
 		i.hq = foe.hq
 	for q in foe.stamps:
