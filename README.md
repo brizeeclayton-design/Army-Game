@@ -1,4 +1,4 @@
-# Trench Line
+# Plastic Trenches
 
 Open the project in Godot 4.8 and press F5.
 

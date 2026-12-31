@@ -49,6 +49,7 @@ func set_level(bus: String, v: float, keep := true) -> void:
 	AudioServer.set_bus_mute(i, v <= 0.0)
 	if keep:
 		var f := ConfigFile.new()
+		f.load(SAVE) # the server address is in there too
 		for k: String in levels:
 			f.set_value("sound", k, levels[k])
 		f.save(SAVE)

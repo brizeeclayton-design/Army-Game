@@ -135,7 +135,7 @@ func _title() -> void:
 	_wipe()
 	var c := Look.col(12)
 	c.custom_minimum_size.x = 420
-	c.add_child(Look.label("Trench Line", 76, Look.INK, Look.stencil))
+	c.add_child(Look.label(ProjectSettings.get_setting("application/config/name"), 76, Look.INK, Look.stencil))
 	c.add_child(Look.label("Two plastic armies, one table, three minutes to win it.", 21, Look.INK))
 	c.add_child(_gap(8))
 	c.add_child(Look.primary("Two players", func() -> void: _start(false), 27)); c.add_child(Look.button("Play against the computer", func() -> void: _start(true), 21)); c.add_child(Look.button("Play online", link.menu, 21)); c.add_child(_gap(4))

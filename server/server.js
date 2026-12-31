@@ -185,7 +185,7 @@ setInterval(() => { // finds dead connections, and keeps quiet ones open through
 }, 20_000).unref();
 
 if (require.main === module) {
-	server.listen(PORT, "0.0.0.0", () => console.log(`Trench Line is on port ${PORT}, ${files.size} files ready`));
+	server.listen(PORT, "0.0.0.0", () => console.log(`Plastic Trenches is on port ${PORT}, ${files.size} files ready`));
 	process.on("SIGTERM", () => { for (const ws of wss.clients) ws.close(1012, "Restarting"); server.close(); setTimeout(() => process.exit(0), 500); });
 }
 module.exports = { server, rooms };
